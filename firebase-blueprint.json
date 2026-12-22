@@ -1,0 +1,256 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Explicit administrator UID registry for role-based access control.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID of the administrator" },
+        "email": { "type": "string", "description": "Verified administrator email address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private user account profile containing PII isolated from other users.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "uniqueCode": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "totalPoints": { "type": "integer" },
+        "dailyPoints": { "type": "integer" },
+        "weeklyPoints": { "type": "integer" },
+        "gamesPlayed": { "type": "integer" },
+        "lessonsCompleted": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "soundEnabled": { "type": "boolean" },
+        "privacyAccepted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "uniqueCode", "username", "displayName", "role", "status", "xp", "level", "totalPoints", "dailyPoints", "weeklyPoints", "gamesPlayed", "lessonsCompleted", "streakDays", "soundEnabled", "privacyAccepted", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "Leaderboard Entry",
+      "description": "Non-PII public ranking profile visible to signed-in players.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "totalPoints": { "type": "integer" },
+        "dailyPoints": { "type": "integer" },
+        "weeklyPoints": { "type": "integer" },
+        "gamesPlayed": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "displayName", "xp", "level", "totalPoints", "dailyPoints", "weeklyPoints", "gamesPlayed", "updatedAt"]
+    },
+    "GameScore": {
+      "title": "Game Score",
+      "description": "Immutable record of a completed game session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "gameKey": { "type": "string" },
+        "gameTitle": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+        "score": { "type": "integer" },
+        "pointsEarned": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "gameKey", "gameTitle", "difficulty", "score", "pointsEarned", "xpEarned", "durationSeconds", "createdAt"]
+    },
+    "LessonProgress": {
+      "title": "Lesson Progress",
+      "description": "User progress on a specific educational lesson.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "lessonId": { "type": "string" },
+        "subject": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "bestQuizScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "lessonId", "subject", "completed", "bestQuizScore", "createdAt", "updatedAt"]
+    },
+    "AchievementRecord": {
+      "title": "Achievement Record",
+      "description": "Unlocked achievement badge for a player.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "badgeKey": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "xpReward": { "type": "integer" },
+        "unlockedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "badgeKey", "title", "description", "xpReward", "unlockedAt"]
+    },
+    "GameCatalogItem": {
+      "title": "Game Catalog Item",
+      "description": "Admin-managed game metadata and configuration.",
+      "type": "object",
+      "properties": {
+        "gameKey": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "category": { "type": "string" },
+        "instructions": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "hasTimer": { "type": "boolean" },
+        "orderIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameKey", "title", "subtitle", "category", "instructions", "featured", "active", "hasTimer", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Admin-published educational lesson.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "content": { "type": "string" },
+        "practicePrompt": { "type": "string" },
+        "practiceAnswer": { "type": "string" },
+        "explanation": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "durationMinutes": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "orderIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "title", "summary", "content", "practicePrompt", "practiceAnswer", "explanation", "difficulty", "durationMinutes", "xpReward", "published", "orderIndex", "createdAt", "updatedAt"]
+    },
+    "QuizQuestion": {
+      "title": "Quiz Question",
+      "description": "Admin-managed multiple-choice question for games and lessons.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "category": { "type": "string" },
+        "prompt": { "type": "string" },
+        "options": { "type": "array" },
+        "correctIndex": { "type": "integer" },
+        "explanation": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["EASY", "MEDIUM", "HARD"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "category", "prompt", "options", "correctIndex", "explanation", "difficulty", "createdAt", "updatedAt"]
+    },
+    "Competition": {
+      "title": "Competition",
+      "description": "Scheduled challenge or tournament.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "gameKey": { "type": "string" },
+        "targetScore": { "type": "integer" },
+        "xpReward": { "type": "integer" },
+        "period": { "type": "string", "enum": ["DAILY", "WEEKLY", "SPECIAL"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "gameKey", "targetScore", "xpReward", "period", "active", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin announcement broadcast shown in notifications and home.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["NEWS", "EVENT", "UPDATE", "ALERT"] },
+        "pinned": { "type": "boolean" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "category", "pinned", "authorName", "createdAt", "updatedAt"]
+    },
+    "FeedbackReport": {
+      "title": "Feedback Report",
+      "description": "User submitted feedback or support report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "category": { "type": "string", "enum": ["FEEDBACK", "BUG", "CONTENT", "SUPPORT"] },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "category", "message", "status", "createdAt", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "Platform Settings",
+      "description": "Global platform configuration controlled by administrators.",
+      "type": "object",
+      "properties": {
+        "welcomeMessage": { "type": "string" },
+        "dailyChallengeGameKey": { "type": "string" },
+        "dailyChallengeBonusXp": { "type": "integer" },
+        "maintenanceMode": { "type": "boolean" },
+        "supportEmail": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["welcomeMessage", "dailyChallengeGameKey", "dailyChallengeBonusXp", "maintenanceMode", "supportEmail", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "Activity Log",
+      "description": "Minimal platform activity log for analytics and user transparency.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "eventType": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "eventType", "detail", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": { "schema": "AdminRecord", "description": "Admin UID whitelist." },
+    "/users/{userId}": { "schema": "UserProfile", "description": "Private user account profiles." },
+    "/users/{userId}/scores/{scoreId}": { "schema": "GameScore", "description": "Per-user game scores." },
+    "/users/{userId}/progress/{lessonId}": { "schema": "LessonProgress", "description": "Per-user lesson progress." },
+    "/users/{userId}/achievements/{achievementId}": { "schema": "AchievementRecord", "description": "Per-user unlocked badges." },
+    "/leaderboard/{userId}": { "schema": "LeaderboardEntry", "description": "Public non-PII leaderboard entries." },
+    "/games/{gameId}": { "schema": "GameCatalogItem", "description": "Admin-managed game catalog." },
+    "/lessons/{lessonId}": { "schema": "Lesson", "description": "Admin-managed lessons." },
+    "/quiz_questions/{questionId}": { "schema": "QuizQuestion", "description": "Admin-managed quiz questions." },
+    "/competitions/{competitionId}": { "schema": "Competition", "description": "Admin-managed competitions." },
+    "/announcements/{announcementId}": { "schema": "Announcement", "description": "Platform announcements." },
+    "/feedback/{feedbackId}": { "schema": "FeedbackReport", "description": "User feedback and reports." },
+    "/settings/{settingId}": { "schema": "PlatformSettings", "description": "Global administrator settings." },
+    "/activity_logs/{logId}": { "schema": "ActivityLog", "description": "Minimal platform activity log." }
+  }
+}

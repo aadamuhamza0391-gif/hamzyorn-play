@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Hamzyorn Play — Play. Learn. Compete.</title>
+  <meta name="description" content="Hamzyorn Play by HAMZYORN TECH: 10 brain games, 8 educational subjects, quizzes, global leaderboards, and challenges." />
+  <meta name="theme-color" content="#060B18" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hamzyorn Play" />
+
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Splash Screen matching Hamzyorn Play Android branding -->
+  <div id="splash-screen" class="splash-screen" aria-hidden="true">
+    <div class="splash-inner">
+      <div class="splash-logo-ring">
+        <img src="./assets/icon-192.png" alt="Hamzyorn Play logo" width="88" height="88" />
+      </div>
+      <div class="splash-title">Hamzyorn Play</div>
+      <div class="splash-sub">PLAY. LEARN. COMPETE.</div>
+      <div class="splash-dev">BY HAMZYORN TECH</div>
+      <div class="splash-loader"><span></span></div>
+    </div>
+  </div>
+
+  <!-- Offline indicator banner -->
+  <div id="offline-banner" class="offline-banner" role="status">
+    Offline mode — cached games and lessons remain available. Scores will sync when back online.
+  </div>
+
+  <!-- App mount point -->
+  <div id="app-root"></div>
+
+  <!-- Modal & Toast hosts -->
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="alert" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

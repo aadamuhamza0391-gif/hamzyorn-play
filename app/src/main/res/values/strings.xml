@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Hamzyorn Play</string>
+    <string name="brand_wordmark">Hamzyorn Play</string>
+    <string name="brand_developer">HAMZYORN TECH</string>
+    <string name="brand_motto">Play. Learn. Compete.</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_learn">Learn</string>
+    <string name="nav_compete">Compete</string>
+    <string name="nav_profile">Profile</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="auth_subtitle">Your arena for brain games, structured learning, and global competition.</string>
+    <string name="privacy_notice_short">Only essential gameplay, learning, and account data is stored securely in Firebase. Admin actions require verified authorization.</string>
+</resources>

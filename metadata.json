@@ -1,0 +1,6 @@
+{
+  "name": "Hamzyorn Play",
+  "description": "Gaming and educational platform by HAMZYORN TECH combining playable brain games, structured lessons, quizzes, leaderboards, and an admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

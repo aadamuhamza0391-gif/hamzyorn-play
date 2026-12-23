@@ -15,13 +15,12 @@ export const APP_CONFIG = {
 // Note: Firebase Web API keys are public client identifiers protected by Firestore Security Rules
 // and Firebase Authentication Authorized Domains.
 export const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyBqCWpGe9T1uRPkC50YigiMdggnoX8TSN0',
+  apiKey: 'AIzaSyBOZv9z55sji4kEe4G0Bxt-VJe3givpUmk',
   authDomain: 'gen-lang-client-0653973263.firebaseapp.com',
   projectId: 'gen-lang-client-0653973263',
   storageBucket: 'gen-lang-client-0653973263.firebasestorage.app',
-  messagingSenderId: '23205236075'
-  // Optional: If you register a Web App inside Firebase Console, you can paste its appId below:
-  // appId: '1:23205236075:web:YOUR_WEB_APP_ID'
+  messagingSenderId: '23205236075',
+  appId: '1:23205236075:web:32483784b9fb9e41ded02e'
 };
 
 export const FIRESTORE_DATABASE_ID = 'ai-studio-android-hamzyorn-fcb546f2-5726-422c-9e9f-82e65f7a6ab3';

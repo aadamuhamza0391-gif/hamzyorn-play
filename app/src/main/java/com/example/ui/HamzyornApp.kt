@@ -80,6 +80,7 @@ import com.example.ui.screens.GamesHubScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.VaultScreen
 import com.example.ui.screens.games.GameArenaScreen
 import com.example.ui.theme.CoralError
 import com.example.ui.theme.ElectricBlue
@@ -139,10 +140,21 @@ fun HamzyornApp(
     val adminDataError by viewModel.adminDataError.collectAsStateWithLifecycle()
     val isDeletingAccount by viewModel.isDeletingAccount.collectAsStateWithLifecycle()
 
+    // THE VAULT state
+    val myVaultRequest by viewModel.myVaultRequest.collectAsStateWithLifecycle()
+    val myVaultMember by viewModel.myVaultMember.collectAsStateWithLifecycle()
+    val vaultPublishedItems by viewModel.vaultPublishedItems.collectAsStateWithLifecycle()
+    val adminVaultRequests by viewModel.adminVaultRequests.collectAsStateWithLifecycle()
+    val adminVaultMembers by viewModel.adminVaultMembers.collectAsStateWithLifecycle()
+    val adminVaultItems by viewModel.adminVaultItems.collectAsStateWithLifecycle()
+    val adminVaultLogs by viewModel.adminVaultLogs.collectAsStateWithLifecycle()
+
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var activeGame by remember { mutableStateOf<GameCatalogItem?>(null) }
     var selectedLesson by remember { mutableStateOf<Lesson?>(null) }
     var showAdminDashboard by remember { mutableStateOf(false) }
+    var adminInitialTab by remember { mutableStateOf("OVERVIEW") }
+    var showVault by remember { mutableStateOf(false) }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
 
@@ -165,7 +177,7 @@ fun HamzyornApp(
         currentTab = MainTab.LEARN
     }
 
-    val inFullOverlay = activeGame != null || showAdminDashboard
+    val inFullOverlay = activeGame != null || showAdminDashboard || showVault
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -256,7 +268,37 @@ fun HamzyornApp(
                                 onSeedCatalog = viewModel::adminSeedCatalog,
                                 onDismissSyncState = viewModel::clearSyncState,
                                 onDismissAdminError = viewModel::clearAdminError,
-                                onBack = { showAdminDashboard = false }
+                                vaultRequests = adminVaultRequests,
+                                vaultMembers = adminVaultMembers,
+                                vaultItems = adminVaultItems,
+                                vaultLogs = adminVaultLogs,
+                                onApproveVaultRequest = viewModel::adminApproveVaultRequest,
+                                onRejectVaultRequest = viewModel::adminRejectVaultRequest,
+                                onRevokeVaultMember = viewModel::adminRevokeVaultMember,
+                                onSaveVaultItem = viewModel::adminSaveVaultItem,
+                                onDeleteVaultItem = viewModel::adminDeleteVaultItem,
+                                initialTab = adminInitialTab,
+                                onBack = {
+                                    showAdminDashboard = false
+                                    adminInitialTab = "OVERVIEW"
+                                }
+                            )
+
+                            showVault -> VaultScreen(
+                                isVerifiedAdmin = viewModel.isVerifiedAdmin,
+                                request = myVaultRequest,
+                                member = myVaultMember,
+                                items = vaultPublishedItems,
+                                onSubmitRequest = viewModel::submitVaultAccessRequest,
+                                onLogView = viewModel::logVaultView,
+                                onSignOutVault = viewModel::logVaultSignOut,
+                                onOpenAdminVault = {
+                                    showVault = false
+                                    adminInitialTab = "VAULT"
+                                    showAdminDashboard = true
+                                },
+                                onShowMessage = viewModel::showMessage,
+                                onExit = { showVault = false }
                             )
 
                             activeGame != null -> GameArenaScreen(
@@ -287,7 +329,8 @@ fun HamzyornApp(
                                     onNavigateLearn = { currentTab = MainTab.LEARN },
                                     onNavigateCompete = { currentTab = MainTab.COMPETE },
                                     onOpenSearch = { showSearchDialog = true },
-                                    onOpenNotifications = { showNotificationsDialog = true }
+                                    onOpenNotifications = { showNotificationsDialog = true },
+                                    onOpenVault = { showVault = true }
                                 )
 
                                 MainTab.GAMES -> GamesHubScreen(

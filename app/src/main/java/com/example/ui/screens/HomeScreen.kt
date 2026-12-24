@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -35,6 +37,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.Announcement
 import com.example.data.GameCatalogItem
@@ -85,7 +89,8 @@ fun HomeScreen(
     onNavigateLearn: () -> Unit,
     onNavigateCompete: () -> Unit,
     onOpenSearch: () -> Unit,
-    onOpenNotifications: () -> Unit
+    onOpenNotifications: () -> Unit,
+    onOpenVault: () -> Unit
 ) {
     val activeGames = games.filter { it.active }
     val featuredGames = activeGames.filter { it.featured }.ifEmpty { activeGames.take(4) }
@@ -472,6 +477,58 @@ fun HomeScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
+
+            // Discreet private members entry: THE VAULT
+            item {
+                Surface(
+                    onClick = onOpenVault,
+                    shape = RoundedCornerShape(18.dp),
+                    color = VaultCharcoal,
+                    border = BorderStroke(1.dp, VaultGold.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_vault_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(VaultGold.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Rounded.Lock,
+                                contentDescription = "Open The Vault",
+                                tint = VaultGold,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "THE VAULT",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    letterSpacing = 2.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = VaultGoldLight
+                            )
+                            Text(
+                                text = "Private members library • Approval required (18+)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VaultSlate
+                            )
+                        }
+                        VaultBadge("PRIVATE", VaultGold)
                     }
                 }
             }

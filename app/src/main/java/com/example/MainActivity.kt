@@ -25,6 +25,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.GameKeys
 import com.example.data.HamzyornRepository
 import com.example.data.ThemePreferences
+import com.example.data.VaultRepository
 import com.example.ui.HamzyornApp
 import com.example.ui.HamzyornViewModel
 import com.example.ui.components.HamzyornSplashOverlay
@@ -111,7 +112,7 @@ private fun AppRoot(
                                     }
                                     val dbId = app.getString(R.string.firestore_database_id)
                                     val db = FirebaseFirestore.getInstance(dbId)
-                                    HamzyornViewModel(HamzyornRepository(db), uid)
+                                    HamzyornViewModel(HamzyornRepository(db), VaultRepository(db), uid)
                                 }
                             }
                         )

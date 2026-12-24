@@ -465,3 +465,119 @@ button.chip { cursor: pointer; min-height: 36px; padding: 6px 14px; font-size: 0
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast-success { border-color: var(--mint); color: var(--mint); }
 .toast-error { border-color: var(--coral); color: var(--coral); }
+
+/* =========================================================================
+ * THE VAULT — Distinct Private Obsidian & Champagne-Gold Aesthetic
+ * ========================================================================= */
+.vault-entry-card {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  text-align: left; padding: 16px; border-radius: 18px; cursor: pointer;
+  background: linear-gradient(135deg, #111116, #09090D);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.vault-entry-icon {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(212, 175, 55, 0.14); font-size: 1.25rem; flex-shrink: 0;
+}
+.vault-entry-meta { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.vault-shell {
+  min-height: 75dvh; display: flex; flex-direction: column; gap: 16px;
+  padding: 18px; border-radius: 22px; color: #F5F1E6;
+  background: radial-gradient(circle at top right, #1D180E 0%, #09090C 48%, #040406 100%);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+}
+.vault-topbar { display: flex; align-items: center; gap: 10px; }
+.vault-icon-btn {
+  min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid rgba(212,175,55,0.28);
+  background: #121217; color: #F5F1E6; font-size: 1.15rem; cursor: pointer;
+}
+.vault-mark {
+  width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+  background: rgba(212, 175, 55, 0.15); color: #F0D47A;
+}
+.vault-wordmark {
+  font-weight: 800; letter-spacing: 0.2em; color: #F0D47A; font-size: 0.98rem;
+}
+.vault-sub { font-size: 0.78rem; color: #A7A49B; }
+.vault-text-btn {
+  min-height: 44px; padding: 0 10px; background: transparent; border: none;
+  color: #F0D47A; font-weight: 700; cursor: pointer;
+}
+.vault-outline-btn {
+  min-height: 44px; padding: 0 14px; border-radius: 12px; cursor: pointer;
+  background: transparent; color: #F5F1E6; font-weight: 600;
+  border: 1px solid rgba(212, 175, 55, 0.36);
+}
+.vault-block { width: 100%; margin-top: 4px; }
+.vault-gold-btn {
+  min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; cursor: pointer;
+  background: linear-gradient(135deg, #F0D47A, #C9A02E); color: #070709;
+  font-weight: 800; font-size: 0.95rem; align-items: center;
+}
+.vault-locked-card, .vault-form-card, .vault-access-banner, .vault-empty {
+  background: #121217; border: 1px solid rgba(212, 175, 55, 0.26);
+  border-radius: 20px; padding: 20px;
+}
+.vault-locked-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.vault-lock-orb {
+  width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(212, 175, 55, 0.14); font-size: 1.7rem;
+}
+.vault-heading { margin: 0; color: #F5F1E6; font-size: 1.3rem; }
+.vault-copy { margin: 0; color: #A7A49B; font-size: 0.88rem; max-width: 480px; }
+.vault-admin-note {
+  width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 0.84rem;
+  background: rgba(224, 93, 102, 0.14); color: #F3A6AC; border: 1px solid rgba(224, 93, 102, 0.35);
+}
+.vault-form-card { display: flex; flex-direction: column; gap: 10px; }
+.vault-form-title { font-weight: 700; color: #F0D47A; font-size: 1rem; }
+.vault-label { font-size: 0.8rem; color: #A7A49B; }
+.vault-input {
+  width: 100%; padding: 11px 12px; border-radius: 10px;
+  background: #0A0A0E; color: #F5F1E6; border: 1px solid rgba(212, 175, 55, 0.28);
+  font-size: 0.94rem;
+}
+.vault-check-row { display: flex; gap: 10px; align-items: flex-start; font-size: 0.84rem; color: #F5F1E6; }
+.vault-pending-banner {
+  padding: 14px 16px; border-radius: 14px; font-size: 0.88rem; color: #F0D47A;
+  background: rgba(212, 175, 55, 0.08); border: 1px solid rgba(212, 175, 55, 0.35);
+}
+.vault-access-banner { display: flex; flex-direction: column; gap: 2px; }
+.vault-chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.vault-chip {
+  min-height: 36px; padding: 0 14px; border-radius: 99px; cursor: pointer;
+  background: #121217; color: #F5F1E6; border: 1px solid rgba(212, 175, 55, 0.28);
+  font-size: 0.82rem; font-weight: 600; white-space: nowrap;
+}
+.vault-chip.active { background: #D4AF37; color: #070709; border-color: #F0D47A; }
+.vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.vault-item-card {
+  display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden;
+  border-radius: 16px; background: #121217; border: 1px solid rgba(212, 175, 55, 0.25);
+  color: #F5F1E6; cursor: pointer;
+}
+.vault-thumb {
+  height: 112px; display: grid; place-items: center;
+  background: linear-gradient(135deg, #2B2412, #111118);
+}
+.vault-play-circle {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(212, 175, 55, 0.2); border: 1px solid rgba(240, 212, 122, 0.6);
+  color: #F0D47A; font-size: 1.1rem;
+}
+.vault-item-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.vault-item-title { font-weight: 700; font-size: 0.96rem; color: #F5F1E6; }
+.vault-item-meta { font-size: 0.8rem; color: #A7A49B; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vault-badge-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.vault-badge {
+  display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 6px;
+  font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.vault-badge-gold { background: rgba(212, 175, 55, 0.14); color: #F0D47A; border: 1px solid rgba(212, 175, 55, 0.4); }
+.vault-badge-slate { background: rgba(167, 164, 155, 0.12); color: #A7A49B; border: 1px solid rgba(167, 164, 155, 0.3); }
+.vault-badge-emerald { background: rgba(76, 195, 138, 0.14); color: #4CC38A; border: 1px solid rgba(76, 195, 138, 0.35); }
+.vault-badge-crimson { background: rgba(224, 93, 102, 0.14); color: #E05D66; border: 1px solid rgba(224, 93, 102, 0.35); }
+.vault-empty { text-align: center; }
+

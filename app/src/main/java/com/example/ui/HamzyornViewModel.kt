@@ -21,20 +21,29 @@ import com.example.data.QuizQuestion
 import com.example.data.StarterContent
 import com.example.data.SyncUiState
 import com.example.data.UserProfile
+import com.example.data.VaultItem
+import com.example.data.VaultLog
+import com.example.data.VaultMember
+import com.example.data.VaultRepository
+import com.example.data.VaultRequest
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class HamzyornViewModel(
     private val repository: HamzyornRepository,
+    private val vaultRepository: VaultRepository,
     val currentUserId: String
 ) : ViewModel() {
 
@@ -188,6 +197,36 @@ class HamzyornViewModel(
 
     val adminActivityLogs: StateFlow<List<ActivityLog>> =
         if (isVerifiedAdmin) repository.observeActivityLogsAdmin(currentUserId).safeState("adminLogs", emptyList(), captureAdminError = true)
+        else MutableStateFlow(emptyList())
+
+    // --- THE VAULT (Private Approved-Members Area) ---
+    val myVaultRequest: StateFlow<VaultRequest?> = vaultRepository.observeMyVaultRequest(currentUserId)
+        .safeState("myVaultRequest", null)
+
+    val myVaultMember: StateFlow<VaultMember?> = vaultRepository.observeMyVaultMember(currentUserId)
+        .safeState("myVaultMember", null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val vaultPublishedItems: StateFlow<List<VaultItem>> = myVaultMember
+        .map { (it?.isActive() == true) || isVerifiedAdmin }
+        .distinctUntilChanged()
+        .flatMapLatest { allowed -> vaultRepository.observePublishedVaultItems(allowed) }
+        .safeState("vaultPublishedItems", emptyList())
+
+    val adminVaultRequests: StateFlow<List<VaultRequest>> =
+        if (isVerifiedAdmin) vaultRepository.observeAllVaultRequestsAdmin().safeState("adminVaultRequests", emptyList(), captureAdminError = true)
+        else MutableStateFlow(emptyList())
+
+    val adminVaultMembers: StateFlow<List<VaultMember>> =
+        if (isVerifiedAdmin) vaultRepository.observeAllVaultMembersAdmin().safeState("adminVaultMembers", emptyList(), captureAdminError = true)
+        else MutableStateFlow(emptyList())
+
+    val adminVaultItems: StateFlow<List<VaultItem>> =
+        if (isVerifiedAdmin) vaultRepository.observeAllVaultItemsAdmin().safeState("adminVaultItems", emptyList(), captureAdminError = true)
+        else MutableStateFlow(emptyList())
+
+    val adminVaultLogs: StateFlow<List<VaultLog>> =
+        if (isVerifiedAdmin) vaultRepository.observeVaultLogsAdmin().safeState("adminVaultLogs", emptyList(), captureAdminError = true)
         else MutableStateFlow(emptyList())
 
     fun clearMessage() {
@@ -452,6 +491,81 @@ class HamzyornViewModel(
                     showMessage("Sync failed: $msg")
                 }
             _isBusy.value = false
+        }
+    }
+
+    // --- THE VAULT ACTIONS ---
+    fun submitVaultAccessRequest(birthYear: Int, adultConfirmed: Boolean, note: String) {
+        val profile = userProfile.value
+        val displayName = profile?.displayName ?: "Member"
+        val email = profile?.email ?: ""
+        viewModelScope.launch {
+            _isBusy.value = true
+            vaultRepository.submitVaultRequest(displayName, email, birthYear, adultConfirmed, note)
+                .onSuccess { showMessage("Access request submitted for administrator review.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not submit Vault request.") }
+            _isBusy.value = false
+        }
+    }
+
+    fun logVaultView(title: String) {
+        val name = userProfile.value?.displayName ?: "Member"
+        viewModelScope.launch {
+            vaultRepository.logVaultEvent(name, "VIEWED", "Opened Vault title: ${title.take(80)}")
+        }
+    }
+
+    fun logVaultSignOut() {
+        val name = userProfile.value?.displayName ?: "Member"
+        viewModelScope.launch {
+            vaultRepository.logVaultEvent(name, "SIGNED_OUT", "Signed out of The Vault")
+        }
+    }
+
+    fun adminApproveVaultRequest(req: VaultRequest, adminNote: String = "") {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            vaultRepository.adminApproveRequest(req, adminNote)
+                .onSuccess { showMessage("Approved ${req.displayName} for The Vault.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not approve request.") }
+        }
+    }
+
+    fun adminRejectVaultRequest(req: VaultRequest, adminNote: String = "") {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            vaultRepository.adminRejectRequest(req, adminNote)
+                .onSuccess { showMessage("Rejected request from ${req.displayName}.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not reject request.") }
+        }
+    }
+
+    fun adminRevokeVaultMember(userId: String, displayName: String, adminNote: String = "") {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            vaultRepository.adminRevokeMember(userId, displayName, adminNote)
+                .onSuccess { showMessage("Revoked Vault membership for $displayName.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not revoke membership.") }
+        }
+    }
+
+    fun adminSaveVaultItem(item: VaultItem) {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            vaultRepository.adminSaveVaultItem(item)
+                .onSuccess { showMessage("Vault catalogue updated.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not save Vault title.") }
+            _isBusy.value = false
+        }
+    }
+
+    fun adminDeleteVaultItem(itemId: String, title: String) {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            vaultRepository.adminDeleteVaultItem(itemId, title)
+                .onSuccess { showMessage("Removed \"$title\" from The Vault.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not remove Vault title.") }
         }
     }
 }

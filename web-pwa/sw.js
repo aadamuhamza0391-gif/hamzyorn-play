@@ -1,5 +1,5 @@
 // Hamzyorn Play Service Worker — Optimized for Android phones & slow/offline networks
-const CACHE_NAME = 'hamzyorn-play-pwa-v3';
+const CACHE_NAME = 'hamzyorn-play-pwa-v4';
 
 const APP_SHELL = [
   './',
@@ -12,6 +12,7 @@ const APP_SHELL = [
   './js/firebase-service.js',
   './js/games.js',
   './js/admin.js',
+  './js/vault.js',
   './js/app.js',
   './assets/icon-192.png',
   './assets/icon-512.png',

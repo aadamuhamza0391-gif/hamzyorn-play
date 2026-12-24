@@ -65,6 +65,10 @@ import com.example.data.QuizQuestion
 import com.example.data.StarterContent
 import com.example.data.SyncUiState
 import com.example.data.UserProfile
+import com.example.data.VaultItem
+import com.example.data.VaultLog
+import com.example.data.VaultMember
+import com.example.data.VaultRequest
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.CoralError
 import com.example.ui.theme.ElectricBlue
@@ -103,6 +107,16 @@ fun AdminDashboardScreen(
     onSeedCatalog: () -> Unit,
     onDismissSyncState: () -> Unit,
     onDismissAdminError: () -> Unit,
+    vaultRequests: List<VaultRequest> = emptyList(),
+    vaultMembers: List<VaultMember> = emptyList(),
+    vaultItems: List<VaultItem> = emptyList(),
+    vaultLogs: List<VaultLog> = emptyList(),
+    onApproveVaultRequest: (VaultRequest, String) -> Unit = { _, _ -> },
+    onRejectVaultRequest: (VaultRequest, String) -> Unit = { _, _ -> },
+    onRevokeVaultMember: (String, String, String) -> Unit = { _, _, _ -> },
+    onSaveVaultItem: (VaultItem) -> Unit = {},
+    onDeleteVaultItem: (String, String) -> Unit = { _, _ -> },
+    initialTab: String = "OVERVIEW",
     onBack: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -122,7 +136,7 @@ fun AdminDashboardScreen(
         return
     }
 
-    var tab by remember { mutableStateOf("OVERVIEW") }
+    var tab by remember(initialTab) { mutableStateOf(initialTab) }
     var showAnnouncementDialog by remember { mutableStateOf(false) }
     var showLessonDialog by remember { mutableStateOf(false) }
     var showQuestionDialog by remember { mutableStateOf(false) }
@@ -131,6 +145,7 @@ fun AdminDashboardScreen(
 
     val tabs = listOf(
         "OVERVIEW" to "Overview",
+        "VAULT" to "The Vault",
         "USERS" to "Users",
         "GAMES" to "Games",
         "LEARN" to "Lessons",
@@ -186,7 +201,19 @@ fun AdminDashboardScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            LazyColumn(
+            if (tab == "VAULT") {
+                VaultAdminTab(
+                    requests = vaultRequests,
+                    members = vaultMembers,
+                    items = vaultItems,
+                    logs = vaultLogs,
+                    onApproveRequest = onApproveVaultRequest,
+                    onRejectRequest = onRejectVaultRequest,
+                    onRevokeMember = onRevokeVaultMember,
+                    onSaveItem = onSaveVaultItem,
+                    onDeleteItem = onDeleteVaultItem
+                )
+            } else LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)

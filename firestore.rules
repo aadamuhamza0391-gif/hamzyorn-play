@@ -400,5 +400,144 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(logId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
     }
+
+    // =========================================================================
+    // --- THE VAULT (Private Approved-Members Section, Additive Only) ---
+    // =========================================================================
+    function isVaultMember() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/vault_members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/vault_members/$(request.auth.uid)).data.status == 'ACTIVE';
+    }
+
+    function isAdultBirthYear(birthYear) {
+      return birthYear is int &&
+        birthYear >= 1900 &&
+        birthYear <= request.time.year() - 18;
+    }
+
+    function isSafeHttpsUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 500 && url.matches('^https://[^\\s]+$');
+    }
+
+    function isValidVaultRequest(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'] &&
+             data.adultConfirmed is bool &&
+             data.birthYear is int && data.birthYear >= 1900 && data.birthYear <= 2100 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 400)) &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 400)) &&
+             (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120)) &&
+             (!('reviewedAt' in data) || isValidTimestamp(data.reviewedAt)) &&
+             isValidTimestamp(data.requestedAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVaultMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             data.status in ['ACTIVE', 'REVOKED'] &&
+             data.approvedBy is string && data.approvedBy.size() >= 1 && data.approvedBy.size() <= 120 &&
+             isValidTimestamp(data.approvedAt) &&
+             (!('revokedAt' in data) || isValidTimestamp(data.revokedAt)) &&
+             (!('revokedBy' in data) || (data.revokedBy is string && data.revokedBy.size() <= 120)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVaultItem(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() >= 4 && data.description.size() <= 1000 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 48 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 600 &&
+             (data.thumbnailUrl == '' || isSafeHttpsUrl(data.thumbnailUrl)) &&
+             isSafeHttpsUrl(data.videoUrl) &&
+             data.ageRating in ['PG-13', '18+ Licensed'] &&
+             data.published is bool &&
+             data.licenseConfirmed == true &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVaultLog(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.username is string && data.username.size() >= 1 && data.username.size() <= 80 &&
+             data.eventType in ['REQUESTED', 'VIEWED', 'SIGNED_OUT', 'APPROVED', 'REJECTED', 'REVOKED', 'CONTENT_ADDED', 'CONTENT_REMOVED'] &&
+             data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 240 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 12. VAULT ACCESS REQUESTS ---
+    match /vault_requests/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidVaultRequest(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().adultConfirmed == true &&
+                       isAdultBirthYear(incoming().birthYear) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'status', 'adultConfirmed', 'birthYear', 'note', 'requestedAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'status', 'adultConfirmed', 'birthYear', 'note', 'requestedAt', 'updatedAt']);
+
+      allow update: if isValidId(userId) && isSignedIn() && isValidVaultRequest(incoming()) && (
+        (isAdmin() &&
+          incoming().userId == existing().userId &&
+          incoming().adultConfirmed == existing().adultConfirmed &&
+          incoming().birthYear == existing().birthYear &&
+          incoming().requestedAt == existing().requestedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'adminNote', 'updatedAt'])) ||
+        (isOwner(userId) &&
+          existing().status == 'REJECTED' &&
+          incoming().status == 'PENDING' &&
+          incoming().adultConfirmed == true &&
+          isAdultBirthYear(incoming().birthYear) &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adultConfirmed', 'birthYear', 'note', 'requestedAt', 'updatedAt']))
+      );
+
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // --- 13. VAULT APPROVED MEMBERS (Admin-managed source of truth) ---
+    match /vault_members/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidVaultMember(incoming()) &&
+                       incoming().userId == userId;
+      allow update: if isValidId(userId) && isAdmin() && isValidVaultMember(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().approvedAt == existing().approvedAt;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- 14. VAULT PROTECTED VIDEO CATALOGUE ---
+    match /vault_items/{itemId} {
+      allow get: if isValidId(itemId) && (isAdmin() || (isVaultMember() && existing().published == true));
+      allow list: if isAdmin() || (isVaultMember() && resource.data.published == true);
+      allow create: if isValidId(itemId) && isAdmin() && isValidVaultItem(incoming()) &&
+                       incoming().keys().hasOnly(['title', 'description', 'category', 'durationMinutes', 'thumbnailUrl', 'videoUrl', 'ageRating', 'published', 'licenseConfirmed', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(itemId) && isAdmin() && isValidVaultItem(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'durationMinutes', 'thumbnailUrl', 'videoUrl', 'ageRating', 'published', 'licenseConfirmed', 'updatedAt']);
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // --- 15. VAULT MEMBERSHIP AUDIT LOGS ---
+    match /vault_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isSignedIn() &&
+                       isValidVaultLog(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       (isAdmin() || incoming().eventType in ['REQUESTED', 'VIEWED', 'SIGNED_OUT']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'eventType', 'detail', 'createdAt']);
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
   }
 }

@@ -499,4 +499,232 @@ test("Account deletion: owners can delete their own records and toggle consent, 
   await assertSucceeds(alice.collection("users").doc(ALICE_UID).delete());
 });
 
+test("The Vault: enforces 18+, approval, rejection, revocation, and strict catalogue isolation", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  }).firestore();
+  const admin = testEnv.authenticatedContext(ADMIN_UID, {
+    email: ADMIN_EMAIL,
+    email_verified: true,
+  }).firestore();
+  const ts = pastTime(3000);
+  const currentYear = new Date().getUTCFullYear();
+
+  const validVideoItem = {
+    title: "Exclusive Architecture Session",
+    description: "Licensed members-only video walkthrough.",
+    category: "Sessions",
+    durationMinutes: 18,
+    thumbnailUrl: "https://example.com/thumb.jpg",
+    videoUrl: "https://player.vimeo.com/video/123456789",
+    ageRating: "PG-13",
+    published: true,
+    licenseConfirmed: true,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  // 1. Admin creates a licensed Vault video item; non-admin cannot
+  await assertFails(alice.collection("vault_items").doc("vid_1").set(validVideoItem));
+  await assertFails(
+    admin.collection("vault_items").doc("vid_bad_url").set({
+      ...validVideoItem,
+      videoUrl: "javascript:alert(1)",
+    })
+  );
+  await assertFails(
+    admin.collection("vault_items").doc("vid_unlicensed").set({
+      ...validVideoItem,
+      licenseConfirmed: false,
+    })
+  );
+  await assertSucceeds(admin.collection("vault_items").doc("vid_1").set(validVideoItem));
+  await assertSucceeds(
+    admin.collection("vault_items").doc("vid_draft").set({
+      ...validVideoItem,
+      published: false,
+    })
+  );
+
+  // 2. Unauthenticated and unapproved users CANNOT read Vault catalogue
+  await assertFails(unauth.collection("vault_items").doc("vid_1").get());
+  await assertFails(alice.collection("vault_items").doc("vid_1").get());
+  await assertFails(
+    alice.collection("vault_items").where("published", "==", true).get()
+  );
+
+  // 3. Underage user (born 12 years ago) CANNOT submit a Vault request
+  await assertFails(
+    alice.collection("vault_requests").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      status: "PENDING",
+      adultConfirmed: true,
+      birthYear: currentYear - 12,
+      note: "Please grant access",
+      requestedAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // 4. Adult user cannot self-approve, must submit PENDING
+  await assertFails(
+    alice.collection("vault_requests").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      status: "APPROVED",
+      adultConfirmed: true,
+      birthYear: 1995,
+      note: "Trying to bypass",
+      requestedAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // 5. Valid adult request succeeds; cannot list other requests or self-create vault_members
+  await assertSucceeds(
+    alice.collection("vault_requests").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      status: "PENDING",
+      adultConfirmed: true,
+      birthYear: 1995,
+      note: "Excited to join The Vault",
+      requestedAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertFails(alice.collection("vault_requests").get());
+  await assertFails(bob.collection("vault_requests").doc(ALICE_UID).get());
+  await assertFails(
+    alice.collection("vault_members").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      status: "ACTIVE",
+      approvedBy: ALICE_UID,
+      approvedAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // 6. Pending user still CANNOT read vault_items
+  await assertFails(alice.collection("vault_items").doc("vid_1").get());
+
+  // 7. Admin approves Alice -> Alice can read published items ONLY (not drafts)
+  await assertSucceeds(
+    admin.collection("vault_requests").doc(ALICE_UID).update({
+      status: "APPROVED",
+      reviewedBy: ADMIN_EMAIL,
+      reviewedAt: pastTime(1000),
+      adminNote: "Approved",
+      updatedAt: pastTime(1000),
+    })
+  );
+  await assertSucceeds(
+    admin.collection("vault_members").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Alice",
+      email: "alice@example.com",
+      status: "ACTIVE",
+      approvedBy: ADMIN_EMAIL,
+      approvedAt: pastTime(1000),
+      updatedAt: pastTime(1000),
+    })
+  );
+  await assertSucceeds(alice.collection("vault_items").doc("vid_1").get());
+  await assertSucceeds(
+    alice.collection("vault_items").where("published", "==", true).get()
+  );
+  await assertFails(alice.collection("vault_items").doc("vid_draft").get());
+
+  // Non-member Bob still denied
+  await assertFails(bob.collection("vault_items").doc("vid_1").get());
+
+  // 8. Admin rejects Bob's request -> Bob denied and cannot self-approve
+  await assertSucceeds(
+    bob.collection("vault_requests").doc(BOB_UID).set({
+      userId: BOB_UID,
+      displayName: "Bob",
+      email: "bob@example.com",
+      status: "PENDING",
+      adultConfirmed: true,
+      birthYear: 1998,
+      note: "Requesting access",
+      requestedAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    admin.collection("vault_requests").doc(BOB_UID).update({
+      status: "REJECTED",
+      reviewedBy: ADMIN_EMAIL,
+      reviewedAt: pastTime(900),
+      adminNote: "Not approved",
+      updatedAt: pastTime(900),
+    })
+  );
+  await assertFails(bob.collection("vault_items").doc("vid_1").get());
+  await assertFails(
+    bob.collection("vault_requests").doc(BOB_UID).update({
+      status: "APPROVED",
+      updatedAt: pastTime(500),
+    })
+  );
+
+  // 9. Admin revokes Alice -> Alice IMMEDIATELY loses access to vault_items
+  await assertSucceeds(
+    admin.collection("vault_members").doc(ALICE_UID).update({
+      status: "REVOKED",
+      revokedBy: ADMIN_EMAIL,
+      revokedAt: pastTime(500),
+      updatedAt: pastTime(500),
+    })
+  );
+  await assertSucceeds(
+    admin.collection("vault_requests").doc(ALICE_UID).update({
+      status: "REVOKED",
+      reviewedBy: ADMIN_EMAIL,
+      reviewedAt: pastTime(500),
+      updatedAt: pastTime(500),
+    })
+  );
+  await assertFails(alice.collection("vault_items").doc("vid_1").get());
+  await assertFails(
+    alice.collection("vault_items").where("published", "==", true).get()
+  );
+
+  // 10. Vault audit logs: owner can write REQUESTED/VIEWED/SIGNED_OUT, cannot spoof APPROVED or read logs
+  await assertFails(
+    alice.collection("vault_logs").doc("vl_spoof").set({
+      userId: ALICE_UID,
+      username: "Alice",
+      eventType: "APPROVED",
+      detail: "Self approved",
+      createdAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("vault_logs").doc("vl_req").set({
+      userId: ALICE_UID,
+      username: "Alice",
+      eventType: "REQUESTED",
+      detail: "Requested access to The Vault",
+      createdAt: ts,
+    })
+  );
+  await assertFails(alice.collection("vault_logs").get());
+  await assertSucceeds(admin.collection("vault_logs").get());
+});
+
+
 

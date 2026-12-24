@@ -16,12 +16,18 @@ import {
   adminDeleteAnnouncement,
   adminUpdateFeedbackStatus,
   adminSaveSettings,
+  adminApproveVaultRequest,
+  adminRejectVaultRequest,
+  adminRevokeVaultMember,
+  adminSaveVaultItem,
+  adminDeleteVaultItem,
   formatFirestoreError
 } from './firebase-service.js';
 import { esc } from './games.js';
 
 const TABS = [
   ['overview', 'Overview'],
+  ['vault', 'The Vault'],
   ['users', 'Users'],
   ['games', 'Games'],
   ['lessons', 'Lessons'],
@@ -316,6 +322,89 @@ export function createAdminController(getState, rerender, notify) {
             <button class="btn btn-primary" type="submit">Save Settings</button>
           </form>
         ` : ''}
+
+        ${activeTab === 'vault' ? `
+          <div class="card">
+            <div class="card-title">The Vault — Access Requests (${s.adminVaultRequests.filter((r) => r.status === 'PENDING').length} pending)</div>
+            <div class="list-stack" style="margin-top:8px">
+              ${s.adminVaultRequests.map((r) => `
+                <div class="list-row" style="flex-wrap:wrap;gap:8px">
+                  <div>
+                    <div class="row-title">${esc(r.displayName)} <span class="chip ${r.status === 'APPROVED' ? 'chip-mint' : r.status === 'PENDING' ? 'chip-gold' : 'chip-coral'}">${esc(r.status)}</span></div>
+                    <div class="muted small">${esc(r.email || '')} • Birth year: ${Number(r.birthYear) || '—'} • 18+: ${r.adultConfirmed ? 'Yes' : 'No'}</div>
+                    ${r.note ? `<div class="muted small">"${esc(r.note)}"</div>` : ''}
+                  </div>
+                  ${(r.status === 'PENDING' || r.status === 'REJECTED') ? `
+                    <div class="row-actions">
+                      <button class="btn btn-primary btn-sm" data-vault-approve="${esc(r.userId)}">Approve</button>
+                      ${r.status === 'PENDING' ? `<button class="btn btn-danger btn-sm" data-vault-reject="${esc(r.userId)}">Reject</button>` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              `).join('') || '<p class="muted">No Vault access requests yet.</p>'}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Approved Members (${s.adminVaultMembers.filter((m) => m.status === 'ACTIVE').length} active)</div>
+            <div class="list-stack" style="margin-top:8px">
+              ${s.adminVaultMembers.map((m) => `
+                <div class="list-row">
+                  <div>
+                    <div class="row-title">${esc(m.displayName)} <span class="chip ${m.status === 'ACTIVE' ? 'chip-mint' : 'chip-coral'}">${esc(m.status)}</span></div>
+                    <div class="muted small">${esc(m.email || '')} • By ${esc(m.approvedBy || '')}</div>
+                  </div>
+                  ${m.status === 'ACTIVE' ? `<button class="btn btn-danger btn-sm" data-vault-revoke="${esc(m.userId)}" data-vault-name="${esc(m.displayName)}">Revoke</button>` : ''}
+                </div>
+              `).join('') || '<p class="muted">No approved members yet.</p>'}
+            </div>
+          </div>
+
+          <form class="card form-stack" id="adm-vault-item-form">
+            <div class="card-title">Add Licensed Video Title</div>
+            <input class="input" name="title" placeholder="Title" required />
+            <textarea class="input" name="description" rows="2" placeholder="Description" required></textarea>
+            <div class="row-actions">
+              <input class="input" name="category" placeholder="Category (e.g. Documentary)" value="Documentary" style="flex:1" />
+              <input class="input" name="durationMinutes" type="number" min="1" max="600" value="10" style="width:96px" />
+            </div>
+            <input class="input" name="videoUrl" type="url" placeholder="Authorized HTTPS Video URL (https://...)" required />
+            <input class="input" name="thumbnailUrl" type="url" placeholder="Optional HTTPS Thumbnail URL" />
+            <select class="input" name="ageRating"><option>PG-13</option><option>18+ Licensed</option></select>
+            <label class="toggle-row"><input type="checkbox" name="published" checked /><span>Published to approved members</span></label>
+            <label class="toggle-row"><input type="checkbox" name="licenseConfirmed" required /><span>I confirm copyright/license permission for this video.</span></label>
+            <button class="btn btn-primary" type="submit">Add to The Vault</button>
+          </form>
+
+          <div class="card">
+            <div class="card-title">Vault Catalogue (${s.adminVaultItems.length})</div>
+            <div class="list-stack" style="margin-top:8px">
+              ${s.adminVaultItems.map((it) => `
+                <div class="list-row">
+                  <div>
+                    <div class="row-title">${esc(it.title)} <span class="chip ${it.published ? 'chip-mint' : 'chip-gold'}">${it.published ? 'Published' : 'Draft'}</span></div>
+                    <div class="muted small">${esc(it.category)} • ${Number(it.durationMinutes) || 1} min • ${esc(it.ageRating)}</div>
+                  </div>
+                  <button class="btn btn-danger btn-sm" data-vault-del="${esc(it.id)}" data-vault-title="${esc(it.title)}">Delete</button>
+                </div>
+              `).join('') || '<p class="muted">No Vault titles added yet.</p>'}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Vault Audit Log (${s.adminVaultLogs.length})</div>
+            <div class="list-stack" style="margin-top:8px">
+              ${s.adminVaultLogs.slice(0, 20).map((log) => `
+                <div class="list-row">
+                  <div>
+                    <div class="row-title">${esc(log.eventType)} • ${esc(log.username)}</div>
+                    <div class="muted small">${esc(log.detail)}</div>
+                  </div>
+                </div>
+              `).join('') || '<p class="muted">No Vault activity logged yet.</p>'}
+            </div>
+          </div>
+        ` : ''}
       </div>
     `;
   }
@@ -453,7 +542,52 @@ export function createAdminController(getState, rerender, notify) {
         notify('Platform settings saved.', 'success');
       } catch (err) { notify(formatFirestoreError(err), 'error'); }
     });
+
+    // Vault admin handlers
+    root.querySelectorAll('[data-vault-approve]').forEach((btn) => btn.addEventListener('click', async () => {
+      const req = getState().adminVaultRequests.find((r) => r.userId === btn.dataset.vaultApprove);
+      if (!req) return;
+      try { await adminApproveVaultRequest(req); notify(`Approved ${req.displayName} for The Vault.`, 'success'); }
+      catch (err) { notify(formatFirestoreError(err), 'error'); }
+    }));
+    root.querySelectorAll('[data-vault-reject]').forEach((btn) => btn.addEventListener('click', async () => {
+      const req = getState().adminVaultRequests.find((r) => r.userId === btn.dataset.vaultReject);
+      if (!req) return;
+      try { await adminRejectVaultRequest(req); notify(`Rejected request from ${req.displayName}.`, 'info'); }
+      catch (err) { notify(formatFirestoreError(err), 'error'); }
+    }));
+    root.querySelectorAll('[data-vault-revoke]').forEach((btn) => btn.addEventListener('click', async () => {
+      try { await adminRevokeVaultMember(btn.dataset.vaultRevoke, btn.dataset.vaultName, 'Revoked by administrator.'); notify('Membership revoked.', 'success'); }
+      catch (err) { notify(formatFirestoreError(err), 'error'); }
+    }));
+    root.querySelector('#adm-vault-item-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await adminSaveVaultItem({
+          title: fd.get('title'),
+          description: fd.get('description'),
+          category: fd.get('category'),
+          durationMinutes: Number(fd.get('durationMinutes')),
+          videoUrl: fd.get('videoUrl'),
+          thumbnailUrl: fd.get('thumbnailUrl'),
+          ageRating: fd.get('ageRating'),
+          published: fd.get('published') === 'on',
+          licenseConfirmed: fd.get('licenseConfirmed') === 'on'
+        });
+        e.target.reset();
+        notify('Title added to The Vault.', 'success');
+      } catch (err) { notify(formatFirestoreError(err), 'error'); }
+    });
+    root.querySelectorAll('[data-vault-del]').forEach((btn) => btn.addEventListener('click', async () => {
+      try { await adminDeleteVaultItem(btn.dataset.vaultDel, btn.dataset.vaultTitle); notify('Removed title from The Vault.', 'success'); }
+      catch (err) { notify(formatFirestoreError(err), 'error'); }
+    }));
   }
 
-  return { renderHtml, bindEvents };
+  return {
+    renderHtml,
+    bindEvents,
+    setTab(tab) { activeTab = tab; }
+  };
 }

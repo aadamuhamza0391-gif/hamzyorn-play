@@ -25,6 +25,13 @@ import {
   observeAllUsersAdmin,
   observeAllFeedbackAdmin,
   observeActivityLogsAdmin,
+  observeMyVaultRequest,
+  observeMyVaultMember,
+  observePublishedVaultItems,
+  observeAllVaultRequestsAdmin,
+  observeAllVaultMembersAdmin,
+  observeAllVaultItemsAdmin,
+  observeVaultLogsAdmin,
   updateProfileDetails,
   updatePrivacyConsent,
   recordGameCompletion,
@@ -34,6 +41,7 @@ import {
 } from './firebase-service.js';
 import { GameRunner, esc } from './games.js';
 import { createAdminController } from './admin.js';
+import { createVaultController } from './vault.js';
 
 const rootEl = document.getElementById('app-root');
 const splashEl = document.getElementById('splash-screen');
@@ -43,6 +51,7 @@ const modalRoot = document.getElementById('modal-root');
 
 let unsubs = [];
 let adminUnsubs = [];
+let vaultItemsUnsub = null;
 let activeGameRunner = null;
 let deferredInstallPrompt = null;
 let toastTimer = null;
@@ -79,7 +88,15 @@ const state = {
   // Admin data
   adminUsers: [],
   adminFeedback: [],
-  adminLogs: []
+  adminLogs: [],
+  // THE VAULT state
+  vaultRequest: null,
+  vaultMember: null,
+  vaultItems: [],
+  adminVaultRequests: [],
+  adminVaultMembers: [],
+  adminVaultItems: [],
+  adminVaultLogs: []
 };
 
 function applyTheme() {
@@ -144,8 +161,29 @@ function attachUserListeners(uid) {
     observeQuizQuestions((rows) => { state.cloudQuestions = rows; if (state.route === 'admin') render(); }, safeErr),
     observeCompetitions((rows) => { state.cloudCompetitions = rows; if (state.route === 'compete' || state.route === 'admin') render(); }, safeErr),
     observeAnnouncements((rows) => { state.announcements = rows; if (state.route === 'home' || state.route === 'admin') render(); }, safeErr),
-    observePlatformSettings((s) => { state.settings = s; render(); }, safeErr)
+    observePlatformSettings((s) => { state.settings = s; render(); }, safeErr),
+    observeMyVaultRequest(uid, (r) => { state.vaultRequest = r; if (state.route === 'vault') render(); }, safeErr),
+    observeMyVaultMember(uid, (m) => {
+      state.vaultMember = m;
+      syncVaultCatalogueListener();
+      if (state.route === 'vault') render();
+    }, safeErr)
   );
+}
+
+function syncVaultCatalogueListener() {
+  const allowed = state.isAdmin || state.vaultMember?.status === 'ACTIVE';
+  if (!allowed) {
+    if (vaultItemsUnsub) { try { vaultItemsUnsub(); } catch { /* noop */ } vaultItemsUnsub = null; }
+    state.vaultItems = [];
+    return;
+  }
+  if (!vaultItemsUnsub) {
+    vaultItemsUnsub = observePublishedVaultItems(
+      (rows) => { state.vaultItems = rows; if (state.route === 'vault') render(); },
+      (e) => console.warn('Vault catalogue listener:', e?.code || e?.message)
+    );
+  }
 }
 
 function attachAdminListeners() {
@@ -154,11 +192,16 @@ function attachAdminListeners() {
   adminUnsubs.push(
     observeAllUsersAdmin((rows) => { state.adminUsers = rows; if (state.route === 'admin') render(); }, safeErr),
     observeAllFeedbackAdmin((rows) => { state.adminFeedback = rows; if (state.route === 'admin') render(); }, safeErr),
-    observeActivityLogsAdmin((rows) => { state.adminLogs = rows; if (state.route === 'admin') render(); }, safeErr)
+    observeActivityLogsAdmin((rows) => { state.adminLogs = rows; if (state.route === 'admin') render(); }, safeErr),
+    observeAllVaultRequestsAdmin((rows) => { state.adminVaultRequests = rows; if (state.route === 'admin') render(); }, safeErr),
+    observeAllVaultMembersAdmin((rows) => { state.adminVaultMembers = rows; if (state.route === 'admin') render(); }, safeErr),
+    observeAllVaultItemsAdmin((rows) => { state.adminVaultItems = rows; if (state.route === 'admin') render(); }, safeErr),
+    observeVaultLogsAdmin((rows) => { state.adminVaultLogs = rows; if (state.route === 'admin') render(); }, safeErr)
   );
 }
 
 const adminController = createAdminController(() => state, render, notify);
+const vaultController = createVaultController(() => state, render, notify, openModal);
 
 function openModal(title, bodyHtml, onBind) {
   modalRoot.innerHTML = `
@@ -372,6 +415,15 @@ function renderHome() {
           </div>
         </section>
       ` : ''}
+
+      <button class="vault-entry-card" id="home-open-vault">
+        <span class="vault-entry-icon">🔒</span>
+        <span class="vault-entry-meta">
+          <span class="vault-wordmark">THE VAULT</span>
+          <span class="vault-sub">Private members library • Approval required (18+)</span>
+        </span>
+        <span class="vault-badge vault-badge-gold">PRIVATE</span>
+      </button>
     </div>
   `;
 }
@@ -664,6 +716,7 @@ function renderShell() {
   else if (state.route === 'lesson') content = renderLessonDetail();
   else if (state.route === 'compete') content = renderCompete();
   else if (state.route === 'profile') content = renderProfile();
+  else if (state.route === 'vault') content = vaultController.renderHtml();
   else if (state.route === 'admin' && state.isAdmin) content = adminController.renderHtml();
   else content = renderHome();
 
@@ -900,6 +953,22 @@ function render() {
     });
   });
 
+  // Home Vault entry
+  rootEl.querySelector('#home-open-vault')?.addEventListener('click', () => {
+    sound.click();
+    state.route = 'vault';
+    window.location.hash = 'vault';
+    render();
+  });
+
+  // THE VAULT
+  if (state.route === 'vault') {
+    vaultController.bindEvents(rootEl, {
+      onExit: () => { state.route = 'home'; window.location.hash = 'home'; render(); },
+      onManage: () => { adminController.setTab('vault'); state.route = 'admin'; render(); }
+    });
+  }
+
   // Admin Console
   if (state.route === 'admin' && state.isAdmin) {
     adminController.bindEvents(rootEl, () => { state.route = 'profile'; render(); });
@@ -958,12 +1027,17 @@ subscribeAuth(async (user) => {
     }
     state.isAdmin = await hasAdminRoleInDatabase();
     attachUserListeners(user.uid);
+    syncVaultCatalogueListener();
     if (state.isAdmin) attachAdminListeners();
   } else {
     cleanupListeners(unsubs);
     cleanupListeners(adminUnsubs);
+    if (vaultItemsUnsub) { try { vaultItemsUnsub(); } catch { /* noop */ } vaultItemsUnsub = null; }
     state.profile = null;
     state.isAdmin = false;
+    state.vaultRequest = null;
+    state.vaultMember = null;
+    state.vaultItems = [];
     state.route = 'home';
   }
 

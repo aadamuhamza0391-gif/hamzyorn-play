@@ -853,3 +853,240 @@ export async function adminSeedStarterContent() {
       : `Synced ${totalAdded} new records (${gamesAdded} games, ${lessonsAdded} lessons, ${questionsAdded} quizzes, ${compsAdded} challenges, ${annsAdded} broadcasts${settingsInit ? ', 1 settings' : ''}) • ${skipped} existing preserved.`
   };
 }
+
+// =========================================================================
+// --- THE VAULT (Private Approved-Members Section) ---
+// =========================================================================
+
+export function isSafeHttpsUrl(raw) {
+  const trimmed = String(raw || '').trim();
+  return trimmed.length >= 8 && trimmed.length <= 500 && /^https:\/\/\S+$/i.test(trimmed);
+}
+
+export function observeMyVaultRequest(uid, onData, onError) {
+  return onSnapshot(doc(db, 'vault_requests', uid), (snap) => {
+    onData(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+  }, onError);
+}
+
+export function observeMyVaultMember(uid, onData, onError) {
+  return onSnapshot(doc(db, 'vault_members', uid), (snap) => {
+    onData(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+  }, onError);
+}
+
+// IMPORTANT: Always include where('published', '==', true) so Firestore rules allow list for approved members.
+export function observePublishedVaultItems(onData, onError) {
+  const q = query(collection(db, 'vault_items'), where('published', '==', true));
+  return onSnapshot(q, (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+    onData(rows);
+  }, onError);
+}
+
+export function observeAllVaultRequestsAdmin(onData, onError) {
+  return onSnapshot(collection(db, 'vault_requests'), (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+    onData(rows);
+  }, onError);
+}
+
+export function observeAllVaultMembersAdmin(onData, onError) {
+  return onSnapshot(collection(db, 'vault_members'), (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+    onData(rows);
+  }, onError);
+}
+
+export function observeAllVaultItemsAdmin(onData, onError) {
+  return onSnapshot(collection(db, 'vault_items'), (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+    onData(rows);
+  }, onError);
+}
+
+export function observeVaultLogsAdmin(onData, onError) {
+  return onSnapshot(collection(db, 'vault_logs'), (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+    onData(rows.slice(0, 80));
+  }, onError);
+}
+
+export async function logVaultEvent(username, eventType, detail) {
+  const uid = requireUid();
+  await setDoc(doc(collection(db, 'vault_logs')), {
+    userId: uid,
+    username: String(username || 'Member').trim().slice(0, 80) || 'Member',
+    eventType,
+    detail: String(detail || eventType).trim().slice(0, 240) || eventType,
+    createdAt: serverTimestamp()
+  });
+}
+
+export async function submitVaultRequest({ displayName, email, birthYear, adultConfirmed, note }) {
+  const uid = requireUid();
+  const maxBirthYear = new Date().getFullYear() - 18;
+  const year = Math.round(Number(birthYear));
+  if (!adultConfirmed) throw new Error('You must confirm that you are 18 or older.');
+  if (!Number.isInteger(year) || year < 1900 || year > maxBirthYear) {
+    throw new Error(`Access is restricted to adults aged 18+ (birth year ${maxBirthYear} or earlier).`);
+  }
+
+  const cleanName = String(displayName || auth.currentUser?.displayName || 'Member').trim().slice(0, 80) || 'Member';
+  const cleanEmail = String(email || auth.currentUser?.email || '').trim().slice(0, 120);
+  const cleanNote = String(note || '').trim().slice(0, 400);
+  const ref = doc(db, 'vault_requests', uid);
+  const existing = await getDoc(ref);
+
+  if (existing.exists()) {
+    const status = existing.data().status || 'PENDING';
+    if (status === 'PENDING') throw new Error('Your access request is already pending review.');
+    if (status === 'APPROVED') throw new Error('Your membership is already approved.');
+    if (status === 'REVOKED') throw new Error('Access was revoked by the administrator.');
+    await updateDoc(ref, {
+      status: 'PENDING',
+      adultConfirmed: true,
+      birthYear: year,
+      note: cleanNote,
+      requestedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+  } else {
+    await setDoc(ref, {
+      userId: uid,
+      displayName: cleanName,
+      email: cleanEmail,
+      status: 'PENDING',
+      adultConfirmed: true,
+      birthYear: year,
+      note: cleanNote,
+      requestedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+  }
+
+  await logVaultEvent(cleanName, 'REQUESTED', 'Submitted 18+ Vault membership request');
+}
+
+export async function adminApproveVaultRequest(req, adminNote = '') {
+  const adminEmail = String(auth.currentUser?.email || APP_CONFIG.adminEmail).slice(0, 120);
+  const cleanName = String(req.displayName || 'Member').trim().slice(0, 80) || 'Member';
+  const batch = writeBatch(db);
+
+  batch.update(doc(db, 'vault_requests', req.userId), {
+    status: 'APPROVED',
+    reviewedBy: adminEmail,
+    reviewedAt: serverTimestamp(),
+    adminNote: String(adminNote || '').trim().slice(0, 400),
+    updatedAt: serverTimestamp()
+  });
+
+  const memberRef = doc(db, 'vault_members', req.userId);
+  const existingMember = await getDoc(memberRef);
+  if (existingMember.exists()) {
+    batch.update(memberRef, {
+      displayName: cleanName,
+      email: String(req.email || '').trim().slice(0, 120),
+      status: 'ACTIVE',
+      approvedBy: adminEmail,
+      updatedAt: serverTimestamp()
+    });
+  } else {
+    batch.set(memberRef, {
+      userId: req.userId,
+      displayName: cleanName,
+      email: String(req.email || '').trim().slice(0, 120),
+      status: 'ACTIVE',
+      approvedBy: adminEmail,
+      approvedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+  }
+
+  await batch.commit();
+  await logVaultEvent(adminEmail, 'APPROVED', `Approved ${cleanName} for The Vault`);
+}
+
+export async function adminRejectVaultRequest(req, adminNote = '') {
+  const adminEmail = String(auth.currentUser?.email || APP_CONFIG.adminEmail).slice(0, 120);
+  await updateDoc(doc(db, 'vault_requests', req.userId), {
+    status: 'REJECTED',
+    reviewedBy: adminEmail,
+    reviewedAt: serverTimestamp(),
+    adminNote: String(adminNote || '').trim().slice(0, 400),
+    updatedAt: serverTimestamp()
+  });
+  await logVaultEvent(adminEmail, 'REJECTED', `Rejected request from ${String(req.displayName || 'Member').slice(0, 80)}`);
+}
+
+export async function adminRevokeVaultMember(userId, displayName, adminNote = '') {
+  const adminEmail = String(auth.currentUser?.email || APP_CONFIG.adminEmail).slice(0, 120);
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'vault_members', userId), {
+    status: 'REVOKED',
+    revokedAt: serverTimestamp(),
+    revokedBy: adminEmail,
+    updatedAt: serverTimestamp()
+  });
+  const reqRef = doc(db, 'vault_requests', userId);
+  if ((await getDoc(reqRef)).exists()) {
+    batch.update(reqRef, {
+      status: 'REVOKED',
+      reviewedBy: adminEmail,
+      reviewedAt: serverTimestamp(),
+      adminNote: String(adminNote || '').trim().slice(0, 400),
+      updatedAt: serverTimestamp()
+    });
+  }
+  await batch.commit();
+  await logVaultEvent(adminEmail, 'REVOKED', `Revoked Vault membership for ${String(displayName || 'Member').slice(0, 80)}`);
+}
+
+export async function adminSaveVaultItem(item) {
+  const adminEmail = String(auth.currentUser?.email || APP_CONFIG.adminEmail).slice(0, 120);
+  const title = String(item.title || '').trim();
+  const description = String(item.description || '').trim();
+  const category = String(item.category || 'Documentary').trim().slice(0, 48) || 'Documentary';
+  const durationMinutes = Math.max(1, Math.min(600, Math.round(Number(item.durationMinutes) || 10)));
+  const videoUrl = String(item.videoUrl || '').trim();
+  const thumbnailUrl = String(item.thumbnailUrl || '').trim();
+  const ageRating = item.ageRating === '18+ Licensed' ? '18+ Licensed' : 'PG-13';
+
+  if (title.length < 2) throw new Error('Title must be at least 2 characters.');
+  if (description.length < 4) throw new Error('Description must be at least 4 characters.');
+  if (!isSafeHttpsUrl(videoUrl)) throw new Error('Video URL must start with https:// and contain no spaces.');
+  if (thumbnailUrl && !isSafeHttpsUrl(thumbnailUrl)) throw new Error('Thumbnail URL must be empty or start with https://.');
+  if (!item.licenseConfirmed) throw new Error('You must confirm copyright/licensing permission for this video.');
+
+  const payload = {
+    title: title.slice(0, 120),
+    description: description.slice(0, 1000),
+    category,
+    durationMinutes,
+    thumbnailUrl,
+    videoUrl,
+    ageRating,
+    published: Boolean(item.published),
+    licenseConfirmed: true,
+    updatedAt: serverTimestamp()
+  };
+
+  if (item.id) {
+    await updateDoc(doc(db, 'vault_items', sanitizeDocId(item.id)), payload);
+  } else {
+    await setDoc(doc(collection(db, 'vault_items')), { ...payload, createdAt: serverTimestamp() });
+  }
+  await logVaultEvent(adminEmail, 'CONTENT_ADDED', `Saved Vault title: ${title.slice(0, 80)}`);
+}
+
+export async function adminDeleteVaultItem(itemId, title = '') {
+  const adminEmail = String(auth.currentUser?.email || APP_CONFIG.adminEmail).slice(0, 120);
+  await deleteDoc(doc(db, 'vault_items', itemId));
+  await logVaultEvent(adminEmail, 'CONTENT_REMOVED', `Removed Vault title: ${String(title).slice(0, 80)}`);
+}
+

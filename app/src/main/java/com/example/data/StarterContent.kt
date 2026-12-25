@@ -133,6 +133,18 @@ object StarterContent {
             active = true,
             hasTimer = true,
             orderIndex = 10
+        ),
+        GameCatalogItem(
+            id = GameKeys.CURRENT_AFFAIRS,
+            gameKey = GameKeys.CURRENT_AFFAIRS,
+            title = "Current Affairs Challenge",
+            subtitle = "Nigeria & World news, civics & history",
+            category = "Current Affairs",
+            instructions = "Test your verified knowledge of Nigerian and World Current Affairs across 14 subcategories. Answer within 30 seconds per question in 10, 20, or 30-question modes—or take the Daily Challenge for bonus XP and badges!",
+            featured = true,
+            active = true,
+            hasTimer = true,
+            orderIndex = 11
         )
     )
 
@@ -495,7 +507,10 @@ object StarterContent {
         BadgeDefinition("speed_demon", "Speed Demon", "Complete Reaction Speed Game with 140+ score.", 80, "bolt"),
         BadgeDefinition("scholar", "Dedicated Scholar", "Complete 3 educational lessons.", 100, "school"),
         BadgeDefinition("level_3", "Rising Competitor", "Reach Player Level 3.", 100, "military"),
-        BadgeDefinition("streak_5", "Arena Regular", "Play 5 total games across the platform.", 120, "flame")
+        BadgeDefinition("streak_5", "Arena Regular", "Play 5 total games across the platform.", 120, "flame"),
+        BadgeDefinition("current_affairs_rookie", "News Watcher", "Complete your first Current Affairs Challenge.", 60, "public"),
+        BadgeDefinition("nigeria_scholar", "Civic Scholar", "Score 100+ in Current Affairs Challenge.", 90, "school"),
+        BadgeDefinition("world_observer", "Global Citizen", "Score 180+ in Current Affairs Challenge.", 120, "language")
     )
 
     val wordGuessEntries: List<Pair<String, String>> = listOf(

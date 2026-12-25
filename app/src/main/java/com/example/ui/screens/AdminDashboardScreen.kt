@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.ActivityLog
 import com.example.data.Announcement
 import com.example.data.Competition
+import com.example.data.CurrentAffairsQuestion
 import com.example.data.FeedbackReport
 import com.example.data.GameCatalogItem
 import com.example.data.Lesson
@@ -116,6 +117,11 @@ fun AdminDashboardScreen(
     onRevokeVaultMember: (String, String, String) -> Unit = { _, _, _ -> },
     onSaveVaultItem: (VaultItem) -> Unit = {},
     onDeleteVaultItem: (String, String) -> Unit = { _, _ -> },
+    currentAffairsQuestions: List<CurrentAffairsQuestion> = emptyList(),
+    onSaveCurrentAffairsQuestion: (CurrentAffairsQuestion) -> Unit = {},
+    onToggleCurrentAffairsPublished: (String, Boolean) -> Unit = { _, _ -> },
+    onDeleteCurrentAffairsQuestion: (String) -> Unit = {},
+    onSeedCurrentAffairsBank: () -> Unit = {},
     initialTab: String = "OVERVIEW",
     onBack: () -> Unit
 ) {
@@ -145,6 +151,7 @@ fun AdminDashboardScreen(
 
     val tabs = listOf(
         "OVERVIEW" to "Overview",
+        "CURRENT_AFFAIRS" to "Current Affairs",
         "VAULT" to "The Vault",
         "USERS" to "Users",
         "GAMES" to "Games",
@@ -212,6 +219,14 @@ fun AdminDashboardScreen(
                     onRevokeMember = onRevokeVaultMember,
                     onSaveItem = onSaveVaultItem,
                     onDeleteItem = onDeleteVaultItem
+                )
+            } else if (tab == "CURRENT_AFFAIRS") {
+                CurrentAffairsAdminTab(
+                    questions = currentAffairsQuestions,
+                    onSaveQuestion = onSaveCurrentAffairsQuestion,
+                    onTogglePublished = onToggleCurrentAffairsPublished,
+                    onDeleteQuestion = onDeleteCurrentAffairsQuestion,
+                    onSeedStarterBank = onSeedCurrentAffairsBank
                 )
             } else LazyColumn(
                 modifier = Modifier.fillMaxSize(),

@@ -726,5 +726,104 @@ test("The Vault: enforces 18+, approval, rejection, revocation, and strict catal
   await assertSucceeds(admin.collection("vault_logs").get());
 });
 
+test("Current Affairs Challenge: enforces admin-only CRUD, verified metadata, and published-only player reads", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const admin = testEnv.authenticatedContext(ADMIN_UID, {
+    email: ADMIN_EMAIL,
+    email_verified: true,
+  }).firestore();
+  const ts = pastTime(3000);
+
+  const validQuestion = {
+    prompt: "In which year did Nigeria gain independence from Britain?",
+    options: ["1957", "1960", "1963", "1966"],
+    correctIndex: 1,
+    explanation: "Nigeria gained independence on October 1, 1960.",
+    category: "Nigerian Current Affairs",
+    subCategory: "Geography and history",
+    difficulty: "EASY",
+    timeSensitive: false,
+    publicationDate: "1960-10-01",
+    lastVerifiedDate: "2026-12-24",
+    sourceName: "Federal Ministry of Information",
+    sourceUrl: "https://fmino.gov.ng",
+    published: true,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+
+  // Non-admin and unauth cannot create/edit/delete
+  await assertFails(unauth.collection("current_affairs_questions").doc("ca_1").set(validQuestion));
+  await assertFails(alice.collection("current_affairs_questions").doc("ca_1").set(validQuestion));
+
+  // Admin validation guards
+  await assertFails(
+    admin.collection("current_affairs_questions").doc("ca_bad_url").set({
+      ...validQuestion,
+      sourceUrl: "http://insecure.example.com",
+    })
+  );
+  await assertFails(
+    admin.collection("current_affairs_questions").doc("ca_bad_opts").set({
+      ...validQuestion,
+      options: ["1957", "1960"],
+    })
+  );
+  await assertFails(
+    admin.collection("current_affairs_questions").doc("ca_bad_date").set({
+      ...validQuestion,
+      publicationDate: "10/01/1960",
+    })
+  );
+  await assertFails(
+    admin.collection("current_affairs_questions").doc("ca_bad_cat").set({
+      ...validQuestion,
+      category: "Other Category",
+    })
+  );
+
+  // Admin creates published + unpublished draft
+  await assertSucceeds(admin.collection("current_affairs_questions").doc("ca_pub").set(validQuestion));
+  await assertSucceeds(
+    admin.collection("current_affairs_questions").doc("ca_draft").set({
+      ...validQuestion,
+      prompt: "Which UN organ focuses on international peace and security?",
+      category: "World Current Affairs",
+      subCategory: "World leaders and institutions",
+      sourceName: "United Nations",
+      sourceUrl: "https://www.un.org",
+      published: false,
+    })
+  );
+
+  // Unauth cannot read anything
+  await assertFails(unauth.collection("current_affairs_questions").doc("ca_pub").get());
+  await assertFails(unauth.collection("current_affairs_questions").where("published", "==", true).get());
+
+  // Signed-in player can read published only; cannot read draft or list unfiltered
+  await assertSucceeds(alice.collection("current_affairs_questions").doc("ca_pub").get());
+  await assertSucceeds(alice.collection("current_affairs_questions").where("published", "==", true).get());
+  await assertFails(alice.collection("current_affairs_questions").doc("ca_draft").get());
+  await assertFails(alice.collection("current_affairs_questions").get());
+
+  // Admin can list all, update (preserving createdAt), and delete
+  await assertSucceeds(admin.collection("current_affairs_questions").get());
+  await assertSucceeds(
+    admin.collection("current_affairs_questions").doc("ca_draft").update({
+      published: true,
+      lastVerifiedDate: "2026-12-24",
+      updatedAt: pastTime(1000),
+    })
+  );
+  await assertFails(alice.collection("current_affairs_questions").doc("ca_pub").update({ published: false, updatedAt: pastTime(500) }));
+  await assertFails(alice.collection("current_affairs_questions").doc("ca_pub").delete());
+  await assertSucceeds(admin.collection("current_affairs_questions").doc("ca_draft").delete());
+});
+
+
 
 

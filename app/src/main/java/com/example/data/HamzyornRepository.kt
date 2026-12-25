@@ -386,6 +386,9 @@ class HamzyornRepository(
                     "speed_demon" -> result.gameKey == GameKeys.REACTION_SPEED && result.score >= 140
                     "level_3" -> provisionalLevel >= 3L
                     "streak_5" -> newGamesPlayed >= 5L
+                    "current_affairs_rookie" -> result.gameKey == GameKeys.CURRENT_AFFAIRS
+                    "nigeria_scholar" -> result.gameKey == GameKeys.CURRENT_AFFAIRS && result.score >= 100
+                    "world_observer" -> result.gameKey == GameKeys.CURRENT_AFFAIRS && result.score >= 180
                     else -> false
                 }
             }

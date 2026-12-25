@@ -93,6 +93,7 @@ fun gameIconFor(gameKey: String): ImageVector = when (gameKey) {
     GameKeys.GEOGRAPHY -> Icons.Rounded.Public
     GameKeys.SCIENCE -> Icons.Rounded.Science
     GameKeys.VOCABULARY -> Icons.Rounded.AutoStories
+    GameKeys.CURRENT_AFFAIRS -> Icons.Rounded.Language
     else -> Icons.Rounded.Extension
 }
 
@@ -107,6 +108,7 @@ fun gameAccentColor(gameKey: String): Color = when (gameKey) {
     GameKeys.GEOGRAPHY -> NeonMint
     GameKeys.SCIENCE -> CobaltVolt
     GameKeys.VOCABULARY -> CyberPurple
+    GameKeys.CURRENT_AFFAIRS -> VictoryGold
     else -> ElectricBlue
 }
 
@@ -132,6 +134,8 @@ fun badgeIconFor(iconKey: String): ImageVector = when (iconKey) {
     "school" -> Icons.Rounded.School
     "military" -> Icons.Rounded.MilitaryTech
     "flame" -> Icons.Rounded.LocalFireDepartment
+    "public" -> Icons.Rounded.Public
+    "language" -> Icons.Rounded.Language
     else -> Icons.Rounded.MilitaryTech
 }
 

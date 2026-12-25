@@ -1,6 +1,7 @@
 // Hamzyorn Play PWA — Main Application Controller
-import { APP_CONFIG, DIFFICULTIES } from './config.js';
+import { APP_CONFIG, DIFFICULTIES, GAME_KEYS } from './config.js';
 import { BADGE_DEFINITIONS, STARTER_GAMES, STARTER_LESSONS, STARTER_QUESTIONS, STARTER_COMPETITIONS, STARTER_ANNOUNCEMENTS, SUBJECTS } from './starter-content.js';
+import { CA_STARTER_BANK } from './current-affairs-bank.js';
 import { sound } from './sound.js';
 import {
   subscribeAuth,
@@ -32,6 +33,8 @@ import {
   observeAllVaultMembersAdmin,
   observeAllVaultItemsAdmin,
   observeVaultLogsAdmin,
+  observePublishedCurrentAffairs,
+  observeAllCurrentAffairsAdmin,
   updateProfileDetails,
   updatePrivacyConsent,
   recordGameCompletion,
@@ -40,6 +43,7 @@ import {
   deleteCurrentUserAccount
 } from './firebase-service.js';
 import { GameRunner, esc } from './games.js';
+import { CurrentAffairsRunner } from './current-affairs.js';
 import { createAdminController } from './admin.js';
 import { createVaultController } from './vault.js';
 
@@ -96,7 +100,10 @@ const state = {
   adminVaultRequests: [],
   adminVaultMembers: [],
   adminVaultItems: [],
-  adminVaultLogs: []
+  adminVaultLogs: [],
+  // Current Affairs Challenge state
+  currentAffairsQuestions: [],
+  adminCurrentAffairs: []
 };
 
 function applyTheme() {
@@ -128,6 +135,10 @@ function getEffectiveLessons() {
 
 function getEffectiveQuestions() {
   return state.cloudQuestions.length ? state.cloudQuestions : STARTER_QUESTIONS;
+}
+
+function getEffectiveCurrentAffairs() {
+  return state.currentAffairsQuestions.length ? state.currentAffairsQuestions : CA_STARTER_BANK;
 }
 
 function getEffectiveCompetitions() {
@@ -167,7 +178,8 @@ function attachUserListeners(uid) {
       state.vaultMember = m;
       syncVaultCatalogueListener();
       if (state.route === 'vault') render();
-    }, safeErr)
+    }, safeErr),
+    observePublishedCurrentAffairs((rows) => { state.currentAffairsQuestions = rows; }, safeErr)
   );
 }
 
@@ -196,7 +208,8 @@ function attachAdminListeners() {
     observeAllVaultRequestsAdmin((rows) => { state.adminVaultRequests = rows; if (state.route === 'admin') render(); }, safeErr),
     observeAllVaultMembersAdmin((rows) => { state.adminVaultMembers = rows; if (state.route === 'admin') render(); }, safeErr),
     observeAllVaultItemsAdmin((rows) => { state.adminVaultItems = rows; if (state.route === 'admin') render(); }, safeErr),
-    observeVaultLogsAdmin((rows) => { state.adminVaultLogs = rows; if (state.route === 'admin') render(); }, safeErr)
+    observeVaultLogsAdmin((rows) => { state.adminVaultLogs = rows; if (state.route === 'admin') render(); }, safeErr),
+    observeAllCurrentAffairsAdmin((rows) => { state.adminCurrentAffairs = rows; if (state.route === 'admin') render(); }, safeErr)
   );
 }
 
@@ -310,7 +323,7 @@ function renderAuthScreen() {
               <div class="muted small">${esc(APP_CONFIG.motto)} • By ${esc(APP_CONFIG.developer)}</div>
             </div>
           </div>
-          <p class="auth-sub">Play 10 skill-building games, master 8 educational subjects, and compete on global leaderboards. Sign in to sync your progress across Android and Web.</p>
+          <p class="auth-sub">Play 11 skill-building games including Current Affairs Challenge, master 8 educational subjects, and compete on global leaderboards. Sign in to sync your progress across Android and Web.</p>
           ${state.authError ? `<div class="banner banner-error">${esc(state.authError)}</div>` : ''}
           <button class="btn btn-primary btn-block btn-lg" id="btn-google-signin" ${state.authLoading ? 'disabled' : ''}>
             ${state.authLoading ? 'Signing in…' : 'Continue with Google'}
@@ -442,7 +455,7 @@ function renderGames() {
       <div class="section-header-row">
         <div>
           <h2>Gaming Arena</h2>
-          <p class="muted small">10 skill-building games • Easy, Medium & Hard multipliers</p>
+          <p class="muted small">${games.length} skill-building games • Easy, Medium & Hard multipliers</p>
         </div>
       </div>
       <input class="input" id="global-search" placeholder="Search games…" value="${esc(state.searchQuery)}" />
@@ -798,20 +811,31 @@ function render() {
   if (state.route === 'play' && state.activeGame) {
     const host = rootEl.querySelector('#game-runner-host');
     if (host) {
-      activeGameRunner = new GameRunner(host, {
-        game: state.activeGame,
-        difficulty: state.activeDifficulty,
-        quizPool: getEffectiveQuestions(),
-        onComplete: async (result) => {
-          const existingKeys = new Set(state.achievements.map((a) => a.badgeKey || a.id));
-          return recordGameCompletion(state.profile || {}, result, existingKeys);
-        },
-        onExit: () => {
-          state.activeGame = null;
-          state.route = 'games';
-          render();
-        }
-      });
+      const completeHandler = async (result) => {
+        const existingKeys = new Set(state.achievements.map((a) => a.badgeKey || a.id));
+        return recordGameCompletion(state.profile || {}, result, existingKeys);
+      };
+      const exitHandler = () => {
+        state.activeGame = null;
+        state.route = 'games';
+        render();
+      };
+      if (state.activeGame.gameKey === GAME_KEYS.CURRENT_AFFAIRS) {
+        activeGameRunner = new CurrentAffairsRunner(host, {
+          initialDifficulty: state.activeDifficulty,
+          getQuestionPool: getEffectiveCurrentAffairs,
+          onComplete: completeHandler,
+          onExit: exitHandler
+        });
+      } else {
+        activeGameRunner = new GameRunner(host, {
+          game: state.activeGame,
+          difficulty: state.activeDifficulty,
+          quizPool: getEffectiveQuestions(),
+          onComplete: completeHandler,
+          onExit: exitHandler
+        });
+      }
     }
     return;
   }
@@ -1038,6 +1062,8 @@ subscribeAuth(async (user) => {
     state.vaultRequest = null;
     state.vaultMember = null;
     state.vaultItems = [];
+    state.currentAffairsQuestions = [];
+    state.adminCurrentAffairs = [];
     state.route = 'home';
   }
 

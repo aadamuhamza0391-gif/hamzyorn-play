@@ -8,6 +8,9 @@ import com.example.data.ActivityLog
 import com.example.data.Announcement
 import com.example.data.BadgeDefinition
 import com.example.data.Competition
+import com.example.data.CurrentAffairsQuestion
+import com.example.data.CurrentAffairsRepository
+import com.example.data.CurrentAffairsStarterBank
 import com.example.data.FeedbackReport
 import com.example.data.GameCatalogItem
 import com.example.data.GameScore
@@ -44,6 +47,7 @@ import kotlinx.coroutines.launch
 class HamzyornViewModel(
     private val repository: HamzyornRepository,
     private val vaultRepository: VaultRepository,
+    private val currentAffairsRepository: CurrentAffairsRepository,
     val currentUserId: String
 ) : ViewModel() {
 
@@ -227,6 +231,20 @@ class HamzyornViewModel(
 
     val adminVaultLogs: StateFlow<List<VaultLog>> =
         if (isVerifiedAdmin) vaultRepository.observeVaultLogsAdmin().safeState("adminVaultLogs", emptyList(), captureAdminError = true)
+        else MutableStateFlow(emptyList())
+
+    // --- CURRENT AFFAIRS CHALLENGE ---
+    private val cloudCurrentAffairs: StateFlow<List<CurrentAffairsQuestion>> =
+        currentAffairsRepository.observePublishedQuestions()
+            .safeState("currentAffairsPublished", emptyList())
+
+    val currentAffairsQuestions: StateFlow<List<CurrentAffairsQuestion>> = cloudCurrentAffairs
+        .map { remote -> if (remote.isEmpty()) CurrentAffairsStarterBank.questions else remote }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), CurrentAffairsStarterBank.questions)
+
+    val adminCurrentAffairsQuestions: StateFlow<List<CurrentAffairsQuestion>> =
+        if (isVerifiedAdmin) currentAffairsRepository.observeAllQuestionsAdmin()
+            .safeState("adminCurrentAffairs", emptyList(), captureAdminError = true)
         else MutableStateFlow(emptyList())
 
     fun clearMessage() {
@@ -566,6 +584,52 @@ class HamzyornViewModel(
             vaultRepository.adminDeleteVaultItem(itemId, title)
                 .onSuccess { showMessage("Removed \"$title\" from The Vault.") }
                 .onFailure { showMessage(it.localizedMessage ?: "Could not remove Vault title.") }
+        }
+    }
+
+    // --- CURRENT AFFAIRS ADMIN ACTIONS ---
+    fun adminSaveCurrentAffairsQuestion(q: CurrentAffairsQuestion) {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            currentAffairsRepository.adminSaveQuestion(q)
+                .onSuccess { showMessage("Current Affairs question saved.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not save question.") }
+            _isBusy.value = false
+        }
+    }
+
+    fun adminToggleCurrentAffairsPublished(id: String, published: Boolean) {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            currentAffairsRepository.adminTogglePublished(id, published)
+                .onSuccess { showMessage(if (published) "Question published." else "Question unpublished.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not update publish status.") }
+        }
+    }
+
+    fun adminDeleteCurrentAffairsQuestion(id: String) {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            currentAffairsRepository.adminDeleteQuestion(id)
+                .onSuccess { showMessage("Current Affairs question deleted.") }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not delete question.") }
+        }
+    }
+
+    fun adminSeedCurrentAffairsBank() {
+        if (!isVerifiedAdmin) return
+        viewModelScope.launch {
+            _isBusy.value = true
+            currentAffairsRepository.adminSeedStarterBank()
+                .onSuccess { added ->
+                    showMessage(
+                        if (added == 0) "Verified Current Affairs bank is already up to date."
+                        else "Synced $added verified Current Affairs questions to cloud."
+                    )
+                }
+                .onFailure { showMessage(it.localizedMessage ?: "Could not sync Current Affairs bank.") }
+            _isBusy.value = false
         }
     }
 }

@@ -42,6 +42,7 @@ object GameKeys {
     const val GEOGRAPHY = "geography_challenge"
     const val SCIENCE = "science_quiz"
     const val VOCABULARY = "english_vocabulary"
+    const val CURRENT_AFFAIRS = "current_affairs_challenge"
 }
 
 @Keep

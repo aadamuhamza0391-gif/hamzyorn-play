@@ -581,3 +581,117 @@ button.chip { cursor: pointer; min-height: 36px; padding: 6px 14px; font-size: 0
 .vault-badge-crimson { background: rgba(224, 93, 102, 0.14); color: #E05D66; border: 1px solid rgba(224, 93, 102, 0.35); }
 .vault-empty { text-align: center; }
 
+/* --- Current Affairs Challenge --- */
+.ca-shell {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 24px;
+}
+.ca-hero-card { display: flex; flex-direction: column; gap: 6px; }
+.ca-daily-banner {
+  border-color: rgba(255, 209, 102, 0.45);
+  background: linear-gradient(135deg, rgba(255, 209, 102, 0.12), rgba(14, 165, 233, 0.08));
+}
+.ca-chip-row, .ca-meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ca-coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.ca-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ca-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  background: rgba(14, 165, 233, 0.18);
+  color: var(--primary, #38BDF8);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+.ca-timer-low {
+  background: rgba(239, 68, 68, 0.2);
+  color: #FCA5A5;
+  border-color: rgba(239, 68, 68, 0.5);
+}
+.ca-timer-track {
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+.ca-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38BDF8, #34D399);
+  transition: width 0.25s linear;
+}
+.ca-timer-fill-low { background: linear-gradient(90deg, #F97316, #EF4444); }
+.ca-question-card { display: flex; flex-direction: column; gap: 12px; }
+.ca-prompt { margin: 4px 0; font-size: 1.12rem; line-height: 1.45; }
+.ca-options { display: flex; flex-direction: column; gap: 10px; }
+.ca-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font-size: 0.96rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+.ca-option:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.65); background: rgba(56, 189, 248, 0.1); }
+.ca-opt-letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: rgba(148, 163, 184, 0.18);
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+.ca-opt-text { flex: 1; }
+.ca-opt-correct { border-color: #34D399 !important; background: rgba(52, 211, 153, 0.18) !important; }
+.ca-opt-wrong { border-color: #F87171 !important; background: rgba(248, 113, 113, 0.18) !important; }
+.ca-opt-dim { opacity: 0.55; }
+.ca-source-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ca-source-link { display: inline-flex; text-decoration: none; }
+.ca-inline-link { color: var(--primary, #38BDF8); font-weight: 600; text-decoration: none; }
+.ca-result-card { text-align: center; }
+.ca-badges-box {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(52, 211, 153, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+.chip-coral {
+  background: rgba(239, 68, 68, 0.16);
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+

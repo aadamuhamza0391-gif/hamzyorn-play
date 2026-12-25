@@ -35,7 +35,8 @@ export const GAME_KEYS = {
   REACTION_SPEED: 'reaction_speed',
   GEOGRAPHY: 'geography_challenge',
   SCIENCE: 'science_quiz',
-  VOCABULARY: 'english_vocabulary'
+  VOCABULARY: 'english_vocabulary',
+  CURRENT_AFFAIRS: 'current_affairs_challenge'
 };
 
 export const DIFFICULTIES = {

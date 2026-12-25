@@ -21,12 +21,19 @@ import {
   adminRevokeVaultMember,
   adminSaveVaultItem,
   adminDeleteVaultItem,
+  adminSaveCurrentAffairsQuestion,
+  adminToggleCurrentAffairsPublished,
+  adminDeleteCurrentAffairsQuestion,
+  adminSeedCurrentAffairsBank,
+  isSafeHttpsUrl,
   formatFirestoreError
 } from './firebase-service.js';
+import { CA_CONSTANTS, isCaOutdated, subCategoriesForCa, todayIsoDate } from './current-affairs-bank.js';
 import { esc } from './games.js';
 
 const TABS = [
   ['overview', 'Overview'],
+  ['current_affairs', 'Current Affairs'],
   ['vault', 'The Vault'],
   ['users', 'Users'],
   ['games', 'Games'],
@@ -42,6 +49,10 @@ export function createAdminController(getState, rerender, notify) {
   let activeTab = 'overview';
   let syncState = { status: 'idle', message: '' };
   let userSearch = '';
+  let caFilter = 'ALL'; // ALL | NIGERIA | WORLD | OUTDATED | UNPUBLISHED
+  let caEditing = null;
+  let caDraftCategory = CA_CONSTANTS.CATEGORY_NIGERIA;
+  let caSyncBusy = false;
 
   async function runSync() {
     syncState = { status: 'syncing', message: 'Checking existing cloud records and syncing missing starter items…' };
@@ -405,6 +416,118 @@ export function createAdminController(getState, rerender, notify) {
             </div>
           </div>
         ` : ''}
+
+        ${activeTab === 'current_affairs' ? (() => {
+          const allCa = s.adminCurrentAffairs || [];
+          const outdatedCount = allCa.filter((q) => isCaOutdated(q)).length;
+          const filteredCa = allCa.filter((q) => {
+            if (caFilter === 'NIGERIA') return q.category === CA_CONSTANTS.CATEGORY_NIGERIA;
+            if (caFilter === 'WORLD') return q.category === CA_CONSTANTS.CATEGORY_WORLD;
+            if (caFilter === 'OUTDATED') return isCaOutdated(q);
+            if (caFilter === 'UNPUBLISHED') return !q.published;
+            return true;
+          });
+          const e = caEditing;
+          const catVal = e?.category || caDraftCategory;
+          const subs = subCategoriesForCa(catVal);
+          const today = todayIsoDate();
+          const filters = [
+            ['ALL', `All (${allCa.length})`],
+            ['NIGERIA', 'Nigeria'],
+            ['WORLD', 'World'],
+            ['OUTDATED', `Needs Review (${outdatedCount})`],
+            ['UNPUBLISHED', 'Unpublished']
+          ];
+          return `
+            <div class="card">
+              <div class="row-between" style="flex-wrap:wrap;gap:8px">
+                <div>
+                  <div class="card-title">Current Affairs Question Bank</div>
+                  <p class="muted small">Verified Nigerian & World questions • Time-sensitive items auto-flag after ${CA_CONSTANTS.OUTDATED_DAYS_THRESHOLD} days.</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="adm-ca-sync" ${caSyncBusy ? 'disabled' : ''}>
+                  ${caSyncBusy ? '⏳ Syncing…' : '☁️ Sync Starter Bank (60)'}
+                </button>
+              </div>
+              ${outdatedCount > 0 ? `<div class="banner banner-warn" style="margin-top:10px">⚠️ ${outdatedCount} time-sensitive question(s) are older than ${CA_CONSTANTS.OUTDATED_DAYS_THRESHOLD} days or missing a verification date and need review.</div>` : ''}
+              <div class="chip-scroll" style="margin-top:10px">
+                ${filters.map(([id, label]) => `
+                  <button type="button" class="chip ${caFilter === id ? 'chip-active' : ''}" data-ca-adm-filter="${id}">${label}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <form class="card form-stack" id="adm-ca-form">
+              <div class="row-between">
+                <div class="card-title">${e ? 'Edit Current Affairs Question' : 'Add Current Affairs Question'}</div>
+                ${e ? '<button type="button" class="btn btn-secondary btn-sm" id="adm-ca-cancel-edit">Cancel Edit</button>' : ''}
+              </div>
+              <div class="row-actions" style="flex-wrap:wrap">
+                <select class="input" name="category" id="adm-ca-category" style="flex:1;min-width:180px">
+                  <option value="${esc(CA_CONSTANTS.CATEGORY_NIGERIA)}" ${catVal === CA_CONSTANTS.CATEGORY_NIGERIA ? 'selected' : ''}>${esc(CA_CONSTANTS.CATEGORY_NIGERIA)}</option>
+                  <option value="${esc(CA_CONSTANTS.CATEGORY_WORLD)}" ${catVal === CA_CONSTANTS.CATEGORY_WORLD ? 'selected' : ''}>${esc(CA_CONSTANTS.CATEGORY_WORLD)}</option>
+                </select>
+                <select class="input" name="subCategory" id="adm-ca-sub" style="flex:1;min-width:180px">
+                  ${subs.map((sub) => `<option value="${esc(sub)}" ${e?.subCategory === sub ? 'selected' : ''}>${esc(sub)}</option>`).join('')}
+                </select>
+                <select class="input" name="difficulty" style="width:130px">
+                  ${['EASY', 'MEDIUM', 'HARD'].map((d) => `<option value="${d}" ${(e?.difficulty || 'EASY') === d ? 'selected' : ''}>${d}</option>`).join('')}
+                </select>
+              </div>
+              <textarea class="input" name="prompt" rows="2" placeholder="Factual question prompt…" required>${esc(e?.prompt || '')}</textarea>
+              <div class="card-grid-2">
+                <input class="input" name="opt0" placeholder="Option A" value="${esc(e?.options?.[0] || '')}" required />
+                <input class="input" name="opt1" placeholder="Option B" value="${esc(e?.options?.[1] || '')}" required />
+                <input class="input" name="opt2" placeholder="Option C" value="${esc(e?.options?.[2] || '')}" required />
+                <input class="input" name="opt3" placeholder="Option D" value="${esc(e?.options?.[3] || '')}" required />
+              </div>
+              <select class="input" name="correctIndex">
+                ${[0, 1, 2, 3].map((idx) => `<option value="${idx}" ${Number(e?.correctIndex || 0) === idx ? 'selected' : ''}>Correct: Option ${String.fromCharCode(65 + idx)}</option>`).join('')}
+              </select>
+              <textarea class="input" name="explanation" rows="2" placeholder="Correct-answer explanation" required>${esc(e?.explanation || '')}</textarea>
+              <div class="card-grid-2">
+                <div>
+                  <label class="field-lbl">Event / Publication Date</label>
+                  <input class="input" type="date" name="publicationDate" value="${esc(e?.publicationDate || today)}" required />
+                </div>
+                <div>
+                  <label class="field-lbl">Last Verified Date</label>
+                  <input class="input" type="date" name="lastVerifiedDate" value="${esc(e?.lastVerifiedDate || today)}" required />
+                </div>
+              </div>
+              <input class="input" name="sourceName" placeholder="Reliable source name (e.g. CBN, UN, WHO, NASA)" value="${esc(e?.sourceName || '')}" required />
+              <input class="input" name="sourceUrl" type="url" placeholder="Official HTTPS source URL (https://...)" value="${esc(e?.sourceUrl || '')}" required />
+              <label class="toggle-row"><input type="checkbox" name="timeSensitive" ${e?.timeSensitive ? 'checked' : ''} /><span>Time-sensitive (auto-flag after ${CA_CONSTANTS.OUTDATED_DAYS_THRESHOLD} days without re-verification)</span></label>
+              <label class="toggle-row"><input type="checkbox" name="published" ${e ? (e.published ? 'checked' : '') : 'checked'} /><span>Published to players</span></label>
+              <button class="btn btn-primary" type="submit">${e ? 'Update Question' : 'Add Question'}</button>
+            </form>
+
+            <div class="list-stack">
+              ${filteredCa.map((q) => {
+                const flagged = isCaOutdated(q);
+                const safeUrl = isSafeHttpsUrl(q.sourceUrl) ? q.sourceUrl : '';
+                return `
+                  <div class="card">
+                    <div class="ca-meta-chips" style="margin-bottom:6px">
+                      <span class="chip ${q.category === CA_CONSTANTS.CATEGORY_NIGERIA ? 'chip-mint' : 'chip-blue'}">${esc(q.category === CA_CONSTANTS.CATEGORY_NIGERIA ? 'Nigeria' : 'World')}</span>
+                      <span class="chip chip-purple">${esc(q.subCategory)}</span>
+                      <span class="chip chip-gold">${esc(q.difficulty)}</span>
+                      <span class="chip ${q.published ? 'chip-mint' : 'chip-coral'}">${q.published ? 'Published' : 'Hidden'}</span>
+                      ${flagged ? '<span class="chip chip-coral">Needs Review</span>' : ''}
+                    </div>
+                    <div class="row-title">${esc(q.prompt)}</div>
+                    <div class="muted small" style="margin:4px 0">Pub: ${esc(q.publicationDate)} • Verified: ${esc(q.lastVerifiedDate)} • ${esc(q.sourceName)} ${safeUrl ? `• <a href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ca-inline-link">Source ↗</a>` : ''}</div>
+                    <div class="row-actions" style="margin-top:8px;flex-wrap:wrap">
+                      <button class="btn btn-secondary btn-sm" data-ca-edit="${esc(q.id)}">Edit</button>
+                      <button class="btn btn-secondary btn-sm" data-ca-toggle-pub="${esc(q.id)}" data-ca-next-pub="${q.published ? '0' : '1'}">${q.published ? 'Unpublish' : 'Publish'}</button>
+                      <button class="btn btn-danger btn-sm" data-ca-del="${esc(q.id)}">Delete</button>
+                    </div>
+                  </div>
+                `;
+              }).join('') || '<div class="card"><p class="muted">No questions match this filter. Click "Sync Starter Bank (60)" above or add a question.</p></div>'}
+            </div>
+          `;
+        })() : ''}
       </div>
     `;
   }
@@ -582,6 +705,87 @@ export function createAdminController(getState, rerender, notify) {
     root.querySelectorAll('[data-vault-del]').forEach((btn) => btn.addEventListener('click', async () => {
       try { await adminDeleteVaultItem(btn.dataset.vaultDel, btn.dataset.vaultTitle); notify('Removed title from The Vault.', 'success'); }
       catch (err) { notify(formatFirestoreError(err), 'error'); }
+    }));
+
+    // Current Affairs admin handlers
+    root.querySelector('#adm-ca-sync')?.addEventListener('click', async () => {
+      caSyncBusy = true;
+      rerender();
+      try {
+        const res = await adminSeedCurrentAffairsBank();
+        notify(res.summary, 'success');
+      } catch (err) {
+        notify(formatFirestoreError(err), 'error');
+      } finally {
+        caSyncBusy = false;
+        rerender();
+      }
+    });
+    root.querySelectorAll('[data-ca-adm-filter]').forEach((el) => el.addEventListener('click', () => {
+      caFilter = el.dataset.caAdmFilter;
+      rerender();
+    }));
+    root.querySelector('#adm-ca-category')?.addEventListener('change', (e) => {
+      caDraftCategory = e.target.value;
+      const subSel = root.querySelector('#adm-ca-sub');
+      if (subSel) {
+        subSel.innerHTML = subCategoriesForCa(caDraftCategory)
+          .map((sub) => `<option value="${esc(sub)}">${esc(sub)}</option>`)
+          .join('');
+      }
+    });
+    root.querySelector('#adm-ca-cancel-edit')?.addEventListener('click', () => {
+      caEditing = null;
+      rerender();
+    });
+    root.querySelector('#adm-ca-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await adminSaveCurrentAffairsQuestion({
+          id: caEditing?.id || null,
+          category: fd.get('category'),
+          subCategory: fd.get('subCategory'),
+          difficulty: fd.get('difficulty'),
+          prompt: fd.get('prompt'),
+          options: [fd.get('opt0'), fd.get('opt1'), fd.get('opt2'), fd.get('opt3')],
+          correctIndex: Number(fd.get('correctIndex')),
+          explanation: fd.get('explanation'),
+          publicationDate: fd.get('publicationDate'),
+          lastVerifiedDate: fd.get('lastVerifiedDate'),
+          sourceName: fd.get('sourceName'),
+          sourceUrl: fd.get('sourceUrl'),
+          timeSensitive: fd.get('timeSensitive') === 'on',
+          published: fd.get('published') === 'on'
+        });
+        notify(caEditing ? 'Question updated.' : 'Question added.', 'success');
+        caEditing = null;
+        e.target.reset();
+        rerender();
+      } catch (err) {
+        notify(err?.message || formatFirestoreError(err), 'error');
+      }
+    });
+    root.querySelectorAll('[data-ca-edit]').forEach((btn) => btn.addEventListener('click', () => {
+      const target = (getState().adminCurrentAffairs || []).find((q) => q.id === btn.dataset.caEdit);
+      if (!target) return;
+      caEditing = target;
+      caDraftCategory = target.category;
+      rerender();
+      root.querySelector('#adm-ca-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    root.querySelectorAll('[data-ca-toggle-pub]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await adminToggleCurrentAffairsPublished(btn.dataset.caTogglePub, btn.dataset.caNextPub === '1');
+        notify(btn.dataset.caNextPub === '1' ? 'Question published.' : 'Question hidden from players.', 'success');
+      } catch (err) { notify(formatFirestoreError(err), 'error'); }
+    }));
+    root.querySelectorAll('[data-ca-del]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await adminDeleteCurrentAffairsQuestion(btn.dataset.caDel);
+        if (caEditing?.id === btn.dataset.caDel) caEditing = null;
+        notify('Question deleted.', 'success');
+      } catch (err) { notify(formatFirestoreError(err), 'error'); }
     }));
   }
 

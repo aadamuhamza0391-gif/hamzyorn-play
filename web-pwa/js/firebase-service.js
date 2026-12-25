@@ -42,6 +42,7 @@ import {
   STARTER_COMPETITIONS,
   STARTER_ANNOUNCEMENTS
 } from './starter-content.js';
+import { CA_CONSTANTS, CA_STARTER_BANK, isIsoDate } from './current-affairs-bank.js';
 
 const app = initializeApp(FIREBASE_CONFIG);
 export const auth = getAuth(app);
@@ -412,6 +413,9 @@ export async function recordGameCompletion(profile, result, existingBadgeKeys) {
       case 'memory_pro': return result.gameKey === GAME_KEYS.MEMORY_MATCH && score >= 60;
       case 'puzzle_solver': return result.gameKey === GAME_KEYS.NUMBER_PUZZLE && score >= 80;
       case 'speed_demon': return result.gameKey === GAME_KEYS.REACTION_SPEED && score >= 140;
+      case 'current_affairs_rookie': return result.gameKey === GAME_KEYS.CURRENT_AFFAIRS;
+      case 'nigeria_scholar': return result.gameKey === GAME_KEYS.CURRENT_AFFAIRS && score >= 100;
+      case 'world_observer': return result.gameKey === GAME_KEYS.CURRENT_AFFAIRS && score >= 180;
       case 'level_3': return provisionalLevel >= 3;
       case 'streak_5': return newGamesPlayed >= 5;
       default: return false;
@@ -1089,4 +1093,141 @@ export async function adminDeleteVaultItem(itemId, title = '') {
   await deleteDoc(doc(db, 'vault_items', itemId));
   await logVaultEvent(adminEmail, 'CONTENT_REMOVED', `Removed Vault title: ${String(title).slice(0, 80)}`);
 }
+
+// =========================================================================
+// --- CURRENT AFFAIRS CHALLENGE (Verified Nigerian & World Question Bank) ---
+// =========================================================================
+
+// IMPORTANT: Always include where('published', '==', true) so Firestore rules allow list for players.
+export function observePublishedCurrentAffairs(onData, onError) {
+  const q = query(collection(db, 'current_affairs_questions'), where('published', '==', true));
+  return onSnapshot(q, (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => String(b.lastVerifiedDate || '').localeCompare(String(a.lastVerifiedDate || '')));
+    onData(rows);
+  }, onError);
+}
+
+export function observeAllCurrentAffairsAdmin(onData, onError) {
+  return onSnapshot(collection(db, 'current_affairs_questions'), (snap) => {
+    const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rows.sort((a, b) => String(b.lastVerifiedDate || '').localeCompare(String(a.lastVerifiedDate || '')));
+    onData(rows);
+  }, onError);
+}
+
+export async function adminSaveCurrentAffairsQuestion(q) {
+  if (!(await hasAdminRoleInDatabase())) {
+    throw new Error('Administrator authorization required to manage Current Affairs questions.');
+  }
+  const prompt = String(q.prompt || '').trim();
+  const options = Array.isArray(q.options) ? q.options.map((o) => String(o || '').trim()) : [];
+  const correctIndex = Math.round(Number(q.correctIndex));
+  const category = String(q.category || '').trim();
+  const subCategory = String(q.subCategory || '').trim();
+  const difficulty = String(q.difficulty || 'EASY').toUpperCase();
+  const explanation = String(q.explanation || '').trim();
+  const publicationDate = String(q.publicationDate || '').trim();
+  const lastVerifiedDate = String(q.lastVerifiedDate || '').trim();
+  const sourceName = String(q.sourceName || '').trim();
+  const sourceUrl = String(q.sourceUrl || '').trim();
+
+  if (prompt.length < 8) throw new Error('Question prompt must be at least 8 characters.');
+  if (options.length !== 4 || options.some((o) => !o)) throw new Error('Exactly 4 non-empty answer options are required.');
+  if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex > 3) throw new Error('Select a valid correct option (A–D).');
+  if (![CA_CONSTANTS.CATEGORY_NIGERIA, CA_CONSTANTS.CATEGORY_WORLD].includes(category)) throw new Error('Select a valid main category.');
+  if (!subCategory) throw new Error('Select a subcategory.');
+  if (!['EASY', 'MEDIUM', 'HARD'].includes(difficulty)) throw new Error('Select Easy, Medium, or Hard difficulty.');
+  if (explanation.length < 4) throw new Error('Explanation must be at least 4 characters.');
+  if (!isIsoDate(publicationDate)) throw new Error('Publication date must use YYYY-MM-DD format.');
+  if (!isIsoDate(lastVerifiedDate)) throw new Error('Last-verified date must use YYYY-MM-DD format.');
+  if (sourceName.length < 2) throw new Error('Reliable source name is required.');
+  if (!isSafeHttpsUrl(sourceUrl)) throw new Error('Source URL must start with https:// and contain no spaces.');
+
+  const payload = {
+    prompt: prompt.slice(0, 500),
+    options: options.map((o) => o.slice(0, 200)),
+    correctIndex,
+    category,
+    subCategory: subCategory.slice(0, 80),
+    difficulty,
+    explanation: explanation.slice(0, 800),
+    timeSensitive: Boolean(q.timeSensitive),
+    publicationDate,
+    lastVerifiedDate,
+    sourceName: sourceName.slice(0, 120),
+    sourceUrl,
+    published: Boolean(q.published),
+    updatedAt: serverTimestamp()
+  };
+
+  if (q.id) {
+    await updateDoc(doc(db, 'current_affairs_questions', sanitizeDocId(q.id)), payload);
+  } else {
+    await setDoc(doc(collection(db, 'current_affairs_questions')), { ...payload, createdAt: serverTimestamp() });
+  }
+}
+
+export async function adminToggleCurrentAffairsPublished(id, published) {
+  await updateDoc(doc(db, 'current_affairs_questions', sanitizeDocId(id)), {
+    published: Boolean(published),
+    updatedAt: serverTimestamp()
+  });
+}
+
+export async function adminDeleteCurrentAffairsQuestion(id) {
+  await deleteDoc(doc(db, 'current_affairs_questions', sanitizeDocId(id)));
+}
+
+export async function adminSeedCurrentAffairsBank() {
+  if (!(await hasAdminRoleInDatabase())) {
+    throw new Error('Administrator authorization required to sync the verified starter bank.');
+  }
+  const existingSnap = await getDocs(collection(db, 'current_affairs_questions'));
+  const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+  const existingPrompts = new Set(existingSnap.docs.map((d) => String(d.data().prompt || '').trim().toLowerCase()));
+
+  const writes = [];
+  let skipped = 0;
+  for (const item of CA_STARTER_BANK) {
+    const id = sanitizeDocId(item.id);
+    if (existingIds.has(id) || existingPrompts.has(item.prompt.trim().toLowerCase())) {
+      skipped += 1;
+      continue;
+    }
+    writes.push([doc(db, 'current_affairs_questions', id), {
+      prompt: item.prompt,
+      options: item.options,
+      correctIndex: item.correctIndex,
+      category: item.category,
+      subCategory: item.subCategory,
+      difficulty: item.difficulty,
+      explanation: item.explanation,
+      timeSensitive: Boolean(item.timeSensitive),
+      publicationDate: item.publicationDate,
+      lastVerifiedDate: item.lastVerifiedDate,
+      sourceName: item.sourceName,
+      sourceUrl: item.sourceUrl,
+      published: Boolean(item.published),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }]);
+  }
+
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 400).forEach(([ref, payload]) => batch.set(ref, payload));
+    await batch.commit();
+  }
+
+  const added = writes.length;
+  return {
+    added,
+    skipped,
+    summary: added === 0
+      ? `Current Affairs bank is already synced (${skipped} existing questions preserved).`
+      : `Synced ${added} verified Current Affairs questions (${skipped} existing preserved).`
+  };
+}
+
 

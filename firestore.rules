@@ -539,5 +539,48 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(logId) && isAdmin();
     }
+
+    // =========================================================================
+    // --- 16. CURRENT AFFAIRS CHALLENGE (Additive, Admin-Curated & Verified) ---
+    // =========================================================================
+    function isIsoDateString(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidCurrentAffairsQuestion(data) {
+      return data.prompt is string && data.prompt.size() >= 8 && data.prompt.size() <= 500 &&
+             data.options is list && data.options.size() == 4 &&
+             data.options[0] is string && data.options[0].size() >= 1 && data.options[0].size() <= 200 &&
+             data.options[1] is string && data.options[1].size() >= 1 && data.options[1].size() <= 200 &&
+             data.options[2] is string && data.options[2].size() >= 1 && data.options[2].size() <= 200 &&
+             data.options[3] is string && data.options[3].size() >= 1 && data.options[3].size() <= 200 &&
+             data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex <= 3 &&
+             data.explanation is string && data.explanation.size() >= 4 && data.explanation.size() <= 1000 &&
+             data.category in ['Nigerian Current Affairs', 'World Current Affairs'] &&
+             data.subCategory is string && data.subCategory.size() >= 2 && data.subCategory.size() <= 80 &&
+             data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+             data.timeSensitive is bool &&
+             isIsoDateString(data.publicationDate) &&
+             isIsoDateString(data.lastVerifiedDate) &&
+             data.sourceName is string && data.sourceName.size() >= 2 && data.sourceName.size() <= 120 &&
+             isSafeHttpsUrl(data.sourceUrl) &&
+             data.published is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /current_affairs_questions/{questionId} {
+      allow get: if isValidId(questionId) && (isAdmin() || (isSignedIn() && existing().published == true));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.published == true);
+      allow create: if isValidId(questionId) && isAdmin() &&
+                       isValidCurrentAffairsQuestion(incoming()) &&
+                       incoming().keys().hasAll(['prompt', 'options', 'correctIndex', 'explanation', 'category', 'subCategory', 'difficulty', 'timeSensitive', 'publicationDate', 'lastVerifiedDate', 'sourceName', 'sourceUrl', 'published', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['prompt', 'options', 'correctIndex', 'explanation', 'category', 'subCategory', 'difficulty', 'timeSensitive', 'publicationDate', 'lastVerifiedDate', 'sourceName', 'sourceUrl', 'published', 'createdAt', 'updatedAt']);
+      allow update: if isValidId(questionId) && isAdmin() &&
+                       isValidCurrentAffairsQuestion(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['prompt', 'options', 'correctIndex', 'explanation', 'category', 'subCategory', 'difficulty', 'timeSensitive', 'publicationDate', 'lastVerifiedDate', 'sourceName', 'sourceUrl', 'published', 'updatedAt']);
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
   }
 }

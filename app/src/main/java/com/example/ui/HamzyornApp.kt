@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.GameCatalogItem
+import com.example.data.GameKeys
 import com.example.data.Lesson
 import com.example.data.SoundEffects
 import com.example.data.ThemePreferences
@@ -81,6 +82,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LearnScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.VaultScreen
+import com.example.ui.screens.games.CurrentAffairsGameScreen
 import com.example.ui.screens.games.GameArenaScreen
 import com.example.ui.theme.CoralError
 import com.example.ui.theme.ElectricBlue
@@ -148,6 +150,10 @@ fun HamzyornApp(
     val adminVaultMembers by viewModel.adminVaultMembers.collectAsStateWithLifecycle()
     val adminVaultItems by viewModel.adminVaultItems.collectAsStateWithLifecycle()
     val adminVaultLogs by viewModel.adminVaultLogs.collectAsStateWithLifecycle()
+
+    // Current Affairs Challenge state
+    val currentAffairsQuestions by viewModel.currentAffairsQuestions.collectAsStateWithLifecycle()
+    val adminCurrentAffairsQuestions by viewModel.adminCurrentAffairsQuestions.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var activeGame by remember { mutableStateOf<GameCatalogItem?>(null) }
@@ -277,6 +283,11 @@ fun HamzyornApp(
                                 onRevokeVaultMember = viewModel::adminRevokeVaultMember,
                                 onSaveVaultItem = viewModel::adminSaveVaultItem,
                                 onDeleteVaultItem = viewModel::adminDeleteVaultItem,
+                                currentAffairsQuestions = adminCurrentAffairsQuestions,
+                                onSaveCurrentAffairsQuestion = viewModel::adminSaveCurrentAffairsQuestion,
+                                onToggleCurrentAffairsPublished = viewModel::adminToggleCurrentAffairsPublished,
+                                onDeleteCurrentAffairsQuestion = viewModel::adminDeleteCurrentAffairsQuestion,
+                                onSeedCurrentAffairsBank = viewModel::adminSeedCurrentAffairsBank,
                                 initialTab = adminInitialTab,
                                 onBack = {
                                     showAdminDashboard = false
@@ -299,6 +310,17 @@ fun HamzyornApp(
                                 },
                                 onShowMessage = viewModel::showMessage,
                                 onExit = { showVault = false }
+                            )
+
+                            activeGame?.gameKey == GameKeys.CURRENT_AFFAIRS -> CurrentAffairsGameScreen(
+                                questionBank = currentAffairsQuestions,
+                                soundEffects = soundEffects,
+                                soundEnabled = soundEnabled,
+                                onToggleSound = {
+                                    scope.launch { themePreferences.setSoundEnabled(!soundEnabled) }
+                                },
+                                onRecordResult = { res -> viewModel.completeGame(res) },
+                                onExit = { activeGame = null }
                             )
 
                             activeGame != null -> GameArenaScreen(

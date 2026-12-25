@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.CurrentAffairsRepository
 import com.example.data.GameKeys
 import com.example.data.HamzyornRepository
 import com.example.data.ThemePreferences
@@ -112,7 +113,12 @@ private fun AppRoot(
                                     }
                                     val dbId = app.getString(R.string.firestore_database_id)
                                     val db = FirebaseFirestore.getInstance(dbId)
-                                    HamzyornViewModel(HamzyornRepository(db), VaultRepository(db), uid)
+                                    HamzyornViewModel(
+                                        HamzyornRepository(db),
+                                        VaultRepository(db),
+                                        CurrentAffairsRepository(db),
+                                        uid
+                                    )
                                 }
                             }
                         )

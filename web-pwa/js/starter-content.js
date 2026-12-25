@@ -131,6 +131,18 @@ export const STARTER_GAMES = [
     active: true,
     hasTimer: true,
     orderIndex: 10
+  },
+  {
+    id: GAME_KEYS.CURRENT_AFFAIRS,
+    gameKey: GAME_KEYS.CURRENT_AFFAIRS,
+    title: 'Current Affairs Challenge',
+    subtitle: 'Nigerian & World affairs, verified sources & daily mode',
+    category: 'Current Affairs',
+    instructions: 'Answer verified Nigerian and World Current Affairs questions with a 30-second timer per question. Choose Easy, Medium, or Hard difficulty and 10, 20, or 30-question rounds—or try the Daily Challenge for bonus XP!',
+    featured: true,
+    active: true,
+    hasTimer: true,
+    orderIndex: 11
   }
 ];
 
@@ -485,7 +497,10 @@ export const BADGE_DEFINITIONS = [
   { key: 'speed_demon', title: 'Speed Demon', description: 'Complete Reaction Speed Game with 140+ score.', xpReward: 80, icon: 'bolt' },
   { key: 'scholar', title: 'Dedicated Scholar', description: 'Complete 3 educational lessons.', xpReward: 100, icon: 'school' },
   { key: 'level_3', title: 'Rising Competitor', description: 'Reach Player Level 3.', xpReward: 100, icon: 'medal' },
-  { key: 'streak_5', title: 'Arena Regular', description: 'Play 5 total games across the platform.', xpReward: 120, icon: 'flame' }
+  { key: 'streak_5', title: 'Arena Regular', description: 'Play 5 total games across the platform.', xpReward: 120, icon: 'flame' },
+  { key: 'current_affairs_rookie', title: 'Affairs Briefing', description: 'Complete any round of Current Affairs Challenge.', xpReward: 60, icon: 'public' },
+  { key: 'nigeria_scholar', title: 'Nigeria Scholar', description: 'Score 100+ in Current Affairs Challenge.', xpReward: 90, icon: 'flag' },
+  { key: 'world_observer', title: 'World Observer', description: 'Score 180+ in Current Affairs Challenge.', xpReward: 120, icon: 'globe' }
 ];
 
 export const WORD_GUESS_ENTRIES = [
